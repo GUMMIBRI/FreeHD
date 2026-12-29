@@ -219,7 +219,7 @@ def setup(e):
 
     detail = tk.Frame(canvas,bg=PANEL,padx=16,pady=9)
     detail.pack(side="bottom",fill="x",padx=22)
-    e.assign_btn = button(detail,"Replace amp",e.assign,True)
+    e.assign_btn = button(detail,"Replace preamp",e.assign,True)
     e.assign_btn.pack(side="right")
     e.find_btn = button(detail,"Find a slot",e.find_slot,True)
     e.revert_btn = button(detail,"Restore original",e.restore)
@@ -257,9 +257,9 @@ def setup(e):
     root.bind("<Configure>",resize,add="+")
     a = tk.Frame(left,bg=PANEL)
     a.pack(fill="x")
-    label(a,"Target slots",INK,13,True).pack(side="left")
+    label(a,"Replace",INK,11,True).pack(side="left")
     e.modes = {}
-    for suffix,title in [(PRE,"Preamp"),("","Full"),("All","All")]:
+    for suffix,title in [("Both","Both"),(PRE,"Preamp"),("","Full"),("All","All")]:
         btn = button(a,title,lambda s=suffix:e.mode(s))
         btn.pack(side="right",padx=(4,0))
         e.modes[suffix] = btn
@@ -274,11 +274,20 @@ def setup(e):
 
     b = tk.Frame(right,bg=PANEL)
     b.pack(fill="x")
-    label(b,"Amp source",INK,13,True).pack(side="left")
+    heading = label(b,"Amp source",INK,13,True)
     e.source_btn = button(b,"+ Import firmware…",e.add_firmware)
     e.source_btn.pack(side="right")
     e.farm_btn = button(b,"POD Farm…",e.add_farm)
     e.farm_btn.pack(side="right",padx=5)
+    e.tmf_btn = button(b,"Firehawk / TT",e.tmf_menu)
+    e.tmf_btn.pack(side="right")
+    def source_width(event):
+        width=e.tmf_btn.winfo_reqwidth()+e.farm_btn.winfo_reqwidth()+e.source_btn.winfo_reqwidth()+20
+        if event.width>=width+heading.winfo_reqwidth():
+            heading.pack(side="left")
+        else:
+            heading.pack_forget()
+    b.bind("<Configure>",source_width)
     source = tk.Frame(right,bg=PANEL,height=36)
     source.pack(fill="x",pady=(9,11))
     source.pack_propagate(False)

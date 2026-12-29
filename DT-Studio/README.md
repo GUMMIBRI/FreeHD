@@ -8,10 +8,10 @@ Two standalone Windows apps for Line 6 DT25 and DT50 amplifiers running firmware
 
 | Download | What it does |
 |---|---|
-| [DT Live](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/DT-Live.exe) | Shows Normal and Low Volume voices, saves EQ presets and edits the connected amp over MIDI. |
-| [DT CFW Builder](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/DT-CFW-Builder.exe) | Builds a 30-slot bank, sets up two rows of voices and exports experimental offline firmware files. |
+| [DT Live](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/DT-Live.exe) | Shows Normal and Low Volume voices, saves EQ presets and edits the connected amp over MIDI. |
+| [DT CFW Builder](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/DT-CFW-Builder.exe) | Builds a 30-slot bank, sets up two rows of voices and exports experimental offline firmware files. |
 
-**Experimental preview.** Each download runs on its own. No installer or Python is needed for the Windows builds. They are unsigned. See the [release](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.2) for checksums. The new MIDI save routines have been tested in simulation only. No updater is included. Offline validation does not guarantee that a custom image will boot, sound right or be recoverable. A failed firmware update can leave the amplifier unusable.
+**Experimental preview.** Each download runs on its own. No installer or Python is needed for the Windows builds. They are unsigned. See the [release](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.3) for checksums. The new MIDI save routines have been tested in simulation only. No updater is included. Offline validation does not guarantee that a custom image will boot, sound right or be recoverable. A failed firmware update can leave the amplifier unusable.
 
 ## Live edits on connect (0.3.1)
 

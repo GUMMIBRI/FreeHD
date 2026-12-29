@@ -18,6 +18,8 @@ Select Amp A or Amp B in the grid. Use **Full amp** or **Preamp** beside the mod
 
 Check **All cabs off** to bypass both cabs across all presets and setlists saved in this session. Both cabinet blocks show BYPASS. Clear the switch to restore the cab choices held in memory. A bypassed file saves No Cab on both paths. Keep the original if you want the cabs later. The switch starts unchecked on restart. It does not change the firmware, external Line 6 Edit session or POD hardware.
 
+The setlist selector reads the eight default names from the opened firmware. For example, on the HD Pro X, L6LINK <-> DT starts with One Coil Brit and User 1 and User 2 start with New Tone. Open a recent bundle to see the names and presets saved from your own device. Free HD preserves the setlist name on export. The firmware file does not contain your live changes.
+
 **Open presets** reads a single preset, a setlist or a bundle. **Import into slot** replaces only the selected preset. **Save preset** writes a new single file. **Save setlist** writes the selected group of 64. Each export is verified offline. Drag FX to reorder them, or select one to choose its path. DT settings apply separately to Amp A and B.
 
 **Live USB** opens a separate local Line 6 Edit session with model names from the selected firmware. Save a preset here and open it there for hardware transfer. The grid does not stream edits to the POD. **MIDI** sends messages only when you select an output and press Send. No MIDI confirmation or device-side readback is implied.
@@ -30,7 +32,7 @@ Use **Use this firmware** to carry the profile between tabs. In **Effects & cabs
 
 Choose your own HD Pro X P26 or HD500X P25 main firmware with the 2.62 layout. Compatible custom files can be reopened. Start with **Open firmware** to work on presets, or **CFW Builder → Open target firmware** for a firmware draft. **Fits only** filters replacement records by compatibility. Export is an offline experiment. Do not flash experimental files. No device acceptance or on-screen names have been verified.
 
-The Firehawk conversion is experimental and limited to selected Pro X records. POD Farm supplies catalog information and selected defaults. See [Firehawk trial notes](FIREHAWK.md) for the limitations.
+Choose **Firehawk / TT** and select a detected file or browse for a TMF. Choose **Full**, **Preamp**, or **Both**. **All** shows every slot and changes only the selected row. **Fits only** filters choices. On a stock Pro X, choose **Both** at 13 for Mississippi Criminal and its preamp at 63. A repack moves amp records within the existing firmware space. Review the count before export. Firehawk FX and 1500 1.30 and AMPLIFi TT 2.61 share 83 experimental amp conversions. Firehawk also lists 29 HD matches sourced from the stock POD image. See [model and test notes](FIREHAWK.md). POD Farm supplies catalog information and selected defaults. This is an offline experiment. Do not flash these conversions.
 
 Use Python 3.11 with Tk on Windows. From this folder, run **Start Free HD.cmd** for the source version or build the portable executable with these commands.
 
@@ -39,4 +41,4 @@ python -m pip install pyinstaller==6.22.3
 python -m PyInstaller --noconfirm "Free HD.spec"
 ```
 
-Run `python -B -m unittest discover -v` from this folder. Integration tests need your own P25 and P26 2.62 originals, Firehawk 1.30 files, and local installations or samples for the sources being tested. Some tests depend on specific local custom files. These are not distributed. The packaging checks use `--test-studio`, `--self-test` and `--test-import` with the original inputs available. See [third-party notices](../DT-Studio/notices) and [preset format credits](CREDITS.md).
+Run `python -B -m unittest discover -v` from this folder. Integration tests need your own P25 and P26 2.62 originals, Firehawk 1.30 files, AMPLIFi TT 2.61, and local installations or samples for the sources being tested. Some tests depend on specific local custom files. These are not distributed. The packaging checks use `--test-studio`, `--self-test` and `--test-import` with the original inputs available. See [third-party notices](../DT-Studio/notices) and [preset format credits](CREDITS.md).

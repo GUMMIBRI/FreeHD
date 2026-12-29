@@ -140,7 +140,7 @@ class Live:
             b.config(state="normal")
         self.title.config(text=r.device+"    /    "+r.profile.path.name)
         self.attach()
-        self.status.config(text="Local factory presets from the selected file. Live USB opens Line 6 Edit for device receive and send.",fg=SOFT)
+        self.status.config(text="Setlists from the firmware file. Open a saved bundle to see your own setlist names and presets.",fg=SOFT)
         if r.cabs_off:
             self.toggle_cabs()
         return True

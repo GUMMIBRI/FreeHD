@@ -176,14 +176,20 @@ def paired(catalog,library):
 
 
 def tmf_catalog(path,library=None):
-    from firehawk_hd import NAMES, Library
+    from firehawk_hd import NAMES, NATIVE, VERSIONS, Library
     raw = read_image(path)
     container = Container.parse(raw)
     data = container.unpack()
     digest = hashlib.sha256(raw).hexdigest()
-    ranges = {"Firehawk FX 1.30":(2,115), "Firehawk 1500 1.30":(5,118), "AMPLIFi TT 2.61":(2,86)}
-    bounds = next((ranges[k] for k,(_,sha) in SOURCES.items() if sha == digest), None)
-    keys = tmf_identifiers(data,*bounds) if bounds else experimental_names(data)
+    bounds = next((VERSIONS[k] for k,(_,sha) in SOURCES.items() if k in VERSIONS and sha == digest), None)
+    if bounds:
+        library = library or Library(path)
+        require(library.digest==digest,"TMF source changed. Reopen it.")
+        choices=[(NAMES[key],key) for key in NAMES]
+        choices.sort(key=lambda p:(p[1]!="MississippiCriminal",p[0].casefold()))
+        choices.extend(sorted(((v+" (HD)",k) for k,v in library.native.items()),key=lambda p:p[0].casefold()))
+        return Catalog(container.device,Path(path),tuple(name for name,_ in choices),library,tuple(choices))
+    keys = experimental_names(data)
     def display(key):
         if key in NAMES:
             return NAMES[key]
@@ -191,7 +197,4 @@ def tmf_catalog(path,library=None):
         return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", clean).strip() + (" (HD)" if key.startswith("HD_Amp") else "")
     names = tuple(sorted(map(display,keys), key=str.casefold))
     require(names, "No supported amp catalog found in this file.")
-    if bounds and container.device.startswith("Firehawk"):
-        library = library or Library(path)
-        require(library.digest==digest,"Firehawk source changed. Reopen it.")
-    return paired(Catalog(container.device,Path(path),names),library)
+    return Catalog(container.device,Path(path),names)

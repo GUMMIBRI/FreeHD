@@ -51,7 +51,9 @@ class ConversionTests(unittest.TestCase):
     def test_all_thirteen_and_both_copies(self):
         bank = self.target
         plan = {}
-        for key in sorted(NAMES, key=lambda k:-self.fx.entries[k].size):
+        original=("AngelPBall","BomberXTC","BritGainJ900Dist","BritJMPre","BritGainJ2000","BritGainJ2000_2",
+                  "MississippiCriminal","DeityLead","DeityCrunch","Line6Lunatic","CaliDiamondPlate","Line6ChnkChnk","Line6SpinalPuppet")
+        for key in sorted(original, key=lambda k:-self.fx.entries[k].size):
             src = bank.reference(self.fx,key)
             slot = next(k for k in bank.entries if k not in plan and not bank.issue(k,src))
             plan[slot]=src
@@ -140,8 +142,8 @@ class ConversionTests(unittest.TestCase):
         with patch("tkinter.filedialog.askopenfilenames",return_value=[str(self.rack.source)]):
             e.source_btn.invoke()
         root.update()
-        self.assertEqual(len(e.donors.get_children()),13)
-        self.assertFalse(e.fit_btn.winfo_manager())
+        self.assertEqual(len(e.donors.get_children()),112)
+        self.assertTrue(e.fit_btn.winfo_manager())
         self.assertIn("Mississippi",e.preview["text"])
         e.assign_btn.invoke()
         root.update()

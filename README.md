@@ -6,13 +6,21 @@ Windows editors for POD HD Pro X, POD HD500X, DT25 and DT50. The Live Editor and
 
 | Download for Windows x64 | Start here if you want to… |
 | --- | --- |
-| [**Free HD**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/Free-HD.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
-| [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
-| [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
+| [**Free HD**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/Free-HD.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
+| [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
+| [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
 
-[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.2) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.2/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
+[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.3) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.3/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
 
 **Experimental preview.** You supply your own files. No firmware, model payloads, third-party editors or personal presets are included. These unsigned apps run without installing Python. Hardware acceptance, on-device labels and audio have not been verified for this release. Keep your originals. Do not flash experimental exports.
+
+## What changed in preview 3
+
+* **Pair an amp and its preamp.** Choose **Both** to change a matched pair in one step. **Undo** restores both. **Full** or **Preamp** changes just one side. **All** shows the complete list and edits the selected row.
+* **Find Firehawk and AMPLIFi TT amps.** In CFW Builder, select **Firehawk / TT** to see detected files or browse for your own. The Pro X importer supports 83 shared legacy amp entries. Another 29 Firehawk entries use matching models from a stock POD image.
+* **See the saved setlist names.** Live Editor reads the eight default names in the firmware, including L6LINK <-> DT, User 1 and User 2. Open a bundle to use the names you saved on your POD.
+
+[Read the Pro X compatibility and storage notes](Free-HD/FIREHAWK.md) before experimenting. Some preamp changes move several model records. The preview shows how many. DT Live and DT CFW Builder are unchanged from preview 2.
 
 ## Free HD · Live Editor
 
@@ -22,7 +30,7 @@ Follow the signal from input to output through two amp paths. Drag an effect to 
 
 ## Free HD · CFW Builder
 
-Open a target file on the **CFW Builder** tab. Pick one of the 91 full amp or preamp slots on the left. Choose **+ Import firmware** to bring in another source, then drag a compatible replacement from the right. **Effects & cabs** supports compatible replacements and swaps. **Export firmware** saves a new offline file.
+Open a target file on the **CFW Builder** tab. Choose a slot on the left. **All** shows 91 positions on supported 2.62 images. Choose **+ Import firmware** to bring in another source, then drag a compatible replacement from the right. **Effects & cabs** supports compatible replacements and swaps. **Export firmware** saves a new offline file.
 
 ![HD Pro X firmware builder showing target slots and donor models](screenshots/hd-builder.jpg)
 
@@ -48,7 +56,7 @@ Free HD works with the HD Pro X and HD500X 2.62 layouts. Its grid edits local fi
 
 ## Guides and source
 
-- [Free HD guide and Windows build](Free-HD/README.md) · [Firehawk experiments](Free-HD/FIREHAWK.md) · [Credits](Free-HD/CREDITS.md)
+- [Free HD guide and Windows build](Free-HD/README.md) · [Firehawk and AMPLIFi TT guide](Free-HD/FIREHAWK.md) · [Credits](Free-HD/CREDITS.md)
 - [DT Studio guide and Windows builds](DT-Studio/README.md) · [Third-party notices](DT-Studio/notices)
 
 Independent community project. Line 6 and other product names belong to their respective owners.

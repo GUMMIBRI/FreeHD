@@ -1,4 +1,4 @@
-"""Translate measured Firehawk serial amp graphs to experimental Pro X full-slot records."""
+"""Translate measured Firehawk and AMPLIFi serial amp graphs to experimental Pro X records."""
 from dataclasses import dataclass, replace
 import hashlib
 import math
@@ -7,15 +7,8 @@ import struct
 
 from firmware import Container, read_image, require, word
 
-NAMES = {
-    "MississippiCriminal": "Mississippi Criminal",
-    "AngelPBall":"Angel P-Ball", "BomberXTC":"Bomber X-TC",
-    "BritGainJ900Dist":"Brit Gain J-900 Dist", "BritJMPre":"Brit JM Pre",
-    "BritGainJ2000":"Brit Gain J-2000", "BritGainJ2000_2":"Brit J-2000 #2",
-    "DeityCrunch":"Deity Crunch", "DeityLead":"Deity Lead",
-    "Line6Lunatic":"Line 6 Lunatic", "CaliDiamondPlate":"Cali Diamond Plate",
-    "Line6ChnkChnk":"Line 6 Chunk Chunk", "Line6SpinalPuppet":"Line 6 Spinal Puppet",
-}
+from tmf_names import NAMES, NATIVE, VERSIONS
+
 PORTS = {128:(1,2), 256:(4,1,2,5,3), 257:(4,1,2,5,3), 258:(1,2,4,3),
          259:(4,3,2,9,5,6,7,8,1), 260:(2,1), 261:(1,2,3,4)}
 END = struct.pack(">III",270,0,16)
@@ -57,7 +50,18 @@ def graph(w,pool):
     return ops
 
 
-def controls(w):
+def expand_grid(knobs,points):
+    """Represent a two-knob 3x3 surface as a 3x3x3 volume, invariant on the middle axis."""
+    a,b=knobs
+    require(a!=b and 0<=a<5 and 0<=b<5 and len(points)==9,"Invalid two-control grid.")
+    # Keep both significant axes in their original order. Fill the spare axis
+    # with identical rows so the third control cannot change the surface.
+    spare=next(i for i in (1,2,0,4,3) if i not in knobs)
+    volume=tuple(points[3*i+j] for i in range(3) for _ in range(3) for j in range(3))
+    return [a,spare,b],volume
+
+
+def controls(w,expanded=None):
     settings, tables = {}, {}
     for j in range(w[10],w[4],4):
         node,port,idx,n = w[j:j+4]
@@ -76,11 +80,18 @@ def controls(w):
         dest = w[node+1]-1,port
         inputs = sorted((order,k) for k,b,_,order in links if b==table)
         knobs = [k for _,k in inputs]
+        points = t[start:start+n]
+        if (len(knobs),n)==(2,9):
+            require(t[t[6]+8*table+1]==6 and [order for order,_ in inputs]==[0,1],
+                    "Unexpected two-control grid.")
+            knobs,points=expand_grid(knobs,points)
+            n=len(points)
+            if expanded is not None:
+                expanded.append(dest)
         fmt = {(1,9):0,(2,19):1,(3,27):4}.get((len(knobs),n))
         require(flag==1 and dest in settings and dest not in tables and fmt is not None
                 and all(0<=k<=4 for k in knobs),"Unsupported control mapping.")
         descriptor = fmt<<24 | sum(k<<(16-8*i) for i,k in enumerate(knobs))
-        points = t[start:start+n]
         require(all(math.isfinite(struct.unpack(">f",struct.pack(">I",x))[0]) for x in points),
                 "Invalid control point.")
         tables[dest] = descriptor,points
@@ -125,6 +136,8 @@ class Trial:
     points: int
     tone: Path = None
     tone_hash: str = ""
+    grids: int = 0
+    preamp: bool = False
 
     @property
     def size(self):
@@ -141,6 +154,16 @@ class Trial:
 
 
 class Library:
+    def preamp_view(self):
+        # A TMF serial graph has no separate HD power stage. Keep the original
+        # conversion, use the preamp descriptor and an independent chain.
+        from copy import copy
+        if not hasattr(self,"_pre"):
+            view=copy(self)
+            view.entries={key+" Pre":replace(t,name=t.name+" Pre",preamp=True) for key,t in self.entries.items()}
+            self._pre=view
+        return self._pre
+
     def __init__(self, path, tone_path=None):
         from catalogs import tmf_identifiers, farm_tone
         from bank import SOURCES
@@ -148,27 +171,31 @@ class Library:
         self.source = Path(path)
         self.image = read_image(self.source)
         self.digest = hashlib.sha256(self.image).hexdigest()
-        versions = {"Firehawk FX 1.30":(2,115),"Firehawk 1500 1.30":(5,118)}
-        version = next((k for k in versions if SOURCES[k][1]==self.digest),None)
-        require(version, "Choose the original Firehawk FX or 1500 v1.30 file.")
+        version = next((k for k in VERSIONS if SOURCES[k][1]==self.digest),None)
+        require(version, "Choose Firehawk FX or 1500 v1.30, or AMPLIFi TT v2.61.")
         self.title = version
         data = Container.parse(self.image).unpack()
         at = data_pool(data)
         pool = at(0)
         self.entries = {}
-        for i,key in tmf_identifiers(data,*versions[version], indexed=True):
-            if key not in NAMES:
+        self.native = {}
+        for i,key in tmf_identifiers(data,*VERSIONS[version], indexed=True):
+            if key in NATIVE:
+                self.native[key]=NATIVE[key]
                 continue
+            require(key in NAMES and key not in self.entries,"Unexpected TMF model.")
             w = at(i+1)
             ops = graph(w,pool)
-            settings,tables = controls(w)
+            expanded=[]
+            settings,tables = controls(w,expanded)
             encoded,route = encode(ops,settings,tables)
             expected,length = reference()[1][key]
             require(len(route)==length and hashlib.sha256(encoded[8:]+route).hexdigest()==expected,
-                    f"{NAMES[key]} differs from the DT50 trial reference.")
+                    f"{NAMES[key]} differs from the verified offline reference.")
             self.entries[key] = Trial(NAMES[key],encoded,route,len(settings),len(tables),
-                                      sum(len(pts) for _,pts in tables.values()))
+                                      sum(len(pts) for _,pts in tables.values()),grids=len(expanded))
         require(self.entries.keys()==NAMES.keys(),"Missing source models.")
+        require(self.native==({} if version.startswith("AMPLIFi") else NATIVE),"Incomplete HD directory.")
         self.farm_key = None
         tone = farm_tone(tone_path) if tone_path is not False else None
         if tone:

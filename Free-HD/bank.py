@@ -11,6 +11,7 @@ from phf_report import load_catalog
 from stock import MODELS, stock_file
 from firehawk_hd import Library, Trial
 import prox
+import pre_space
 import sections
 
 APP = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
@@ -284,6 +285,7 @@ class Bank:
                 for k,v in old.entries.items():
                     if v.tone:
                         bank.entries.setdefault(k,v)
+                        bank.__dict__.pop('_pre',None)
             self.sources[bank.digest] = bank
 
     def reference(self, bank, key):
@@ -301,6 +303,8 @@ class Bank:
             require(bank is not None, "Load the extraction firmware used by this project.")
         else:
             bank, key = self, ref
+        if isinstance(bank,Library) and key.endswith(PRE):
+            bank=bank.preamp_view()
         require(key in bank.entries or key in getattr(bank,"blocks",{}), "Choose a recognized model record.")
         return bank, key
 
@@ -311,7 +315,7 @@ class Bank:
         if len(matches)==1:
             return matches[0]
         trial=prox.recognized(self,entry,identify=True)
-        return prox.NAMES.get(trial,"")
+        return prox.NAMES[trial]+(PRE if key.endswith(PRE) else "") if trial else ""
 
     def label(self, ref):
         if ref.startswith(sections.REPAIR):
@@ -323,7 +327,7 @@ class Bank:
             return bank.blocks[key].name
         return bank.entries[key].name
 
-    def issue(self, target, source):
+    def issue(self, target, source, plan=None):
         if target in self.blocks:
             try:
                 src,key=self.resolve(source)
@@ -350,9 +354,11 @@ class Bank:
         try:
             if isinstance(b,Trial):
                 prox.check(self,target,a,b)
+                if b.size>a.capacity:
+                    pre_space.layout(self,{**(plan or {}),target:source})
                 return ""
             if not prox.compatible_route(self,donor,b):
-                return "The images use different processing chains. Import the original Firehawk source."
+                return "The images use different processing chains. Import the original Firehawk or AMPLIFi source."
         except ValueError as exc:
             return str(exc)
         if b.shared:
@@ -368,7 +374,7 @@ class Bank:
     def validate(self, plan):
         require(type(plan) is dict, "Invalid assignments")
         for target, source in plan.items():
-            problem = self.issue(target, source)
+            problem = self.issue(target, source,plan)
             require(not problem, problem)
             require(target != source, "Remove redundant assignments.")
         prox.validate_plan(self,{k:v for k,v in plan.items() if k in self.targets and not v.startswith(sections.REPAIR)})
@@ -396,7 +402,7 @@ class Bank:
             choice = locate(Path(name).name)
             if not choice:
                 return None
-            if digest in {sha for title,(_,sha) in SOURCES.items() if title.startswith("Firehawk")}:
+            if digest in {sha for title,(_,sha) in SOURCES.items() if title.startswith(("Firehawk","AMPLIFi"))}:
                 bank = Library(Path(choice))
             else:
                 bank = Bank(None, Path(choice))
@@ -427,6 +433,12 @@ class Bank:
             donor = self.sources[digest]
             require(read_image(donor.source) == donor.image,
                     f"{donor.source.name} changed. Add the original extraction file again.")
+        need,shift=pre_space.layout(self,plan)
+        if need:
+            return pre_space.assemble(self,plan,need,shift)
+        return self._write(plan)
+
+    def _write(self,plan):
         modified = bytearray(self.stream)
         for target, source in plan.items():
             donor, key = self.resolve(source)

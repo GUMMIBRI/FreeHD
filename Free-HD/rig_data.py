@@ -105,12 +105,11 @@ class Rig:
                 groups=[group+b"My Setlist".ljust(16,b"\0")]
                 labels=["My Setlist"]
         else:
-            tones=list(self.factory)
-            headers_out=[single]*len(tones)
-            for i in range(len(tones)//64):
-                name=f"Factory {i+1:02}"
+            for name,first in self.profile.setlists:
+                tones.extend(self.factory[first:first+64])
+                headers_out.extend([single]*64)
                 labels.append(name)
-                groups.append(group+name.encode().ljust(16,b"\0"))
+                groups.append(group+name.encode("ascii").ljust(16,b"\0"))
         require(tones,"This image has no compatible presets. Open a complete HD firmware file.")
         self.tones,self.headers,self.groups,self.labels=tones,headers_out,groups,labels
         self.original=list(tones)

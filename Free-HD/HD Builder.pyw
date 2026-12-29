@@ -156,6 +156,8 @@ if __name__=="__main__":
         root.update()
         rig=s.live.rig
         assert rig and len(rig.bank.blocks)==137
+        assert rig.labels[4:8]==["L6LINK <-> DT","Variax","User 1","User 2"]
+        assert len(rig.tones)==512 and len(rig.labels)==8
         s.live.select(0)
         s.live.choose_type(True)
         assert len(s.live.model_picker["values"])==42
@@ -197,15 +199,26 @@ if __name__=="__main__":
         popup.win.destroy()
         root.destroy()
     elif "--test-import" in sys.argv:
-        from firehawk_hd import Library
+        from catalogs import tmf_catalog
         editor.select("HD Pro X")
         root.update()
-        src = Library(editor.paths["Firehawk 1500 1.30"])
-        editor.bank.add_source(src)
-        trial = editor.bank.reference(src,"MississippiCriminal")
-        _,report = editor.bank.assemble({"Class A-30TB":trial})
-        if report["changes"][0].get("routing_copies")!=2:
-            raise SystemExit(3)
+        for version,key in (("Firehawk 1500 1.30","MississippiCriminal"),
+                            ("Firehawk FX 1.30","Line6ChemicalX"),("AMPLIFi TT 2.61","DeitySon")):
+            catalog=tmf_catalog(editor.paths[version])
+            assert len(catalog.names)==(83 if version.startswith("AMPLIFi") else 112)
+            src=catalog.library
+            editor.bank.add_source(src)
+            trial=editor.bank.reference(src,key)
+            plan={"Class A-30TB":trial}
+            if key=="MississippiCriminal":
+                plan["Class A-30TB Pre"]=trial+PRE
+            _,report=editor.bank.assemble(plan)
+            if key=="MississippiCriminal":
+                assert report["changes"][1]["amp"]=="Mississippi Criminal Pre"
+                assert len(report["relocated_bytes_left"])==50
+            change=report["changes"][0]
+            if change.get("routing_copies")!=2 or change["amp"]!=src.entries[key].name:
+                raise SystemExit(3)
         root.destroy()
     elif testing:
         for device in MODELS:

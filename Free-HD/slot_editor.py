@@ -1,6 +1,7 @@
 """Windows desktop editor for offline POD HD amp assignments."""
 from pathlib import Path
 import json, os, hashlib
+import pre_space
 from amp_store import Store
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -8,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 from bank import Bank, NAMES, PACK_FAMILY, PRE, SOURCES, discover, write_new
 from catalogs import Catalog, auto_farm, farm_catalog, tmf_catalog, paired
 from firehawk_hd import Library
+from tmf_names import NATIVE, VERSIONS
 from firmware import inspect_file
 from model_map import models, read_tones, preset_rows
 from stock import MODELS
@@ -181,9 +183,13 @@ class Editor:
                     continue
                 title = f"{source.device}   •   {getattr(source,'display_name',source.source.name)}   •   {source.digest[:7]}"
             else:
-                count = sum(bool(key) for _,key in source.choices)
+                count = sum(bool(key) and key not in NATIVE for _,key in source.choices)
                 title = (f"{source.title}   •   {count} trials   •   {len(source.names)} names" if count
                          else f"{source.title}   •   {len(source.names)} names   •   Catalog only")
+            if isinstance(source,Catalog) and source.library and source.title!="POD Farm":
+                title=f"{source.title}   /   {count} imports"
+                if source.library.native:
+                    title+=f" + {len(source.library.native)} HD matches"
             self.source_choices.append(source)
             labels.append(title)
         self.source_picker["values"] = labels
@@ -199,11 +205,45 @@ class Editor:
         self.query.set("")
         self.library()
         if isinstance(self.source,Catalog) and self.source.library:
-            self.notify(f"Experimental full amps from {self.source.library.title}. Offline only. Do not flash.", AMBER)
+            self.notify(f"{self.source.library.title}   /   Pro X Full slots only. HD match uses POD firmware. Offline trials only. Do not flash.", AMBER)
         elif isinstance(self.source, Catalog):
             self.notify(f"{self.source.title}   •   {len(self.source.names)} amp names. Catalog only.", AMBER)
         elif self.source:
             self.notify("Drag an amp onto a slot or open Effects & cabs.", MINT)
+
+    def tmf_sources(self):
+        found=discover(self.folders)
+        paths={}
+        for version in VERSIONS:
+            cached=next((c.path for c in self.inputs.values() if isinstance(c,Catalog)
+                         and c.title!="POD Farm" and c.library and c.library.title==version
+                         and c.path.is_file()),None)
+            if cached or found.get(version):
+                paths[version]=cached or found[version]
+        return paths
+
+    def tmf_menu(self):
+        if getattr(self,"tmf_popup",None):
+            self.tmf_popup.destroy()
+        menu=self.tmf_popup=tk.Menu(self.root,tearoff=False,font=(FONT,10),bg=PANEL,fg=INK,
+                                     activebackground=MINT,activeforeground=BG)
+        paths=self.tmf_sources()
+        for version,path in paths.items():
+            menu.add_command(label=version,command=lambda p=path:self.add_firmware([p]))
+        if paths:
+            menu.add_separator()
+        def browse():
+            files=filedialog.askopenfilenames(parent=self.root,title="Firehawk 1.30 or AMPLIFi TT 2.61",
+                    initialdir=str(Path.home()/"Downloads"),filetypes=[("Line 6 firmware","*.tmf"),("All files","*")])
+            if files:
+                self.add_firmware(files)
+        if not paths:
+            return browse()
+        menu.add_command(label="Browse for TMF files...",command=browse)
+        try:
+            menu.tk_popup(self.tmf_btn.winfo_rootx(),self.tmf_btn.winfo_rooty()+self.tmf_btn.winfo_height())
+        finally:
+            menu.grab_release()
 
     def add_firmware(self,paths=None):
         paths = paths or filedialog.askopenfilenames(parent=self.root, title="Choose one or more files to import amps from",
@@ -253,10 +293,10 @@ class Editor:
             except (ValueError,OSError) as exc:
                 return messagebox.showerror("POD Farm folder",str(exc),parent=self.root)
         companion = next((v.library for v in reversed(list(self.inputs.values()))
-                          if isinstance(v,Catalog) and v.library and v.title.startswith("Firehawk")),None)
+                          if isinstance(v,Catalog) and v.library and v.title.startswith(("Firehawk","AMPLIFi"))),None)
         if companion is None:
             for title,path in self.paths.items():
-                if title.startswith("Firehawk"):
+                if title in VERSIONS:
                     try:
                         companion = Library(path)
                         break
@@ -278,13 +318,13 @@ class Editor:
         self.list_sources(item)
         self.pick_source()
         if not companion:
-            self.notify("POD Farm found. Add Firehawk FX or 1500 v1.30 for matching full amp trials.",AMBER)
+            self.notify("POD Farm found. Add Firehawk 1.30 or AMPLIFi TT 2.61 for matching trials.",AMBER)
 
     def mode(self, suffix):
         self.slots.selection_remove(*self.slots.selection())
         self.view_mode = suffix
         if suffix!="All":
-            self.suffix = suffix
+            self.suffix = "" if suffix=="Both" else suffix
         self.query.set("")
         self.refresh()
 
@@ -319,16 +359,20 @@ class Editor:
                     if self.view_mode=="All" and not self.changed.get():
                         self.slots.insert("","end",iid=f"?{number}",values=(number,embedded,embedded+"   ·   Read only","—"),tags=("blocked",))
                     continue
-                if self.view_mode!="All" and target.endswith(PRE)!=bool(self.view_mode):
+                if self.view_mode=="Both":
+                    if target.endswith(PRE) or target+PRE not in self.bank.targets:
+                        continue
+                elif self.view_mode!="All" and target.endswith(PRE)!=bool(self.view_mode):
                     continue
-                if self.changed.get() and target not in self.plan:
+                if self.changed.get() and target not in self.plan and not (self.view_mode=="Both" and target+PRE in self.plan):
                     continue
                 tags = ("alt",) if not number%2 else ()
-                if target in self.plan:
+                edited=target in self.plan or (self.view_mode=="Both" and target+PRE in self.plan)
+                if edited:
                     tags += ("edited",)
                 entry = self.bank.targets[target]
                 assigned = self.bank.label(self.plan.get(target,target))
-                marker = " •" if target in self.plan else ""
+                marker = " •" if edited else ""
                 if target in PACK_FAMILY:
                     assigned += "   ·   HD " + PACK_FAMILY[target]
                 self.slots.insert("", "end", iid=target, values=(f" {number:02}{marker}", entry.name, assigned,
@@ -362,8 +406,10 @@ class Editor:
             index = self.bank.numbers[key]
             self.review.insert("","end",iid=key,values=(f"{index:02}"+(" P" if key.endswith(PRE) else ""),
                                                        self.bank.label(key),self.bank.label(ref)))
-        self.slot_hint.config(text=f"{len(rows)} of {len(self.bank.inventory)} slots" if self.bank else "Open target firmware to start.")
-        self.notify(f"{count} change{'s' if count != 1 else ''}{dirty}    •    Offline preview only. Do not flash.")
+        self.slot_hint.config(text=("Full + Preamp" if self.view_mode=="Both" else f"{len(rows)} of {len(self.bank.inventory)} slots") if self.bank else "Open target firmware to start.")
+        _,shifts=pre_space.layout(self.bank,self.plan) if self.bank and self.plan else ({},{})
+        moved=f"   •   Repack moves {len(shifts)} records" if shifts else ""
+        self.notify(f"{count} change{'s' if count != 1 else ''}{dirty}{moved}   •   Offline only. Do not flash.")
         self.library()
 
     def on_slot(self, event=None):
@@ -373,6 +419,46 @@ class Editor:
             self.suffix = PRE if selection[0].endswith(PRE) else ""
             self.library()
 
+    def hd_source(self):
+        # A Firehawk HD label must never cause an arbitrary edited slot to be copied.
+        return next((b for b in (self.bank,*self.bank.sources.values())
+                     if isinstance(b,Bank) and b.device==self.bank.device and b.is_stock),None)
+
+    def proposal(self,target,ref):
+        if target not in self.bank.targets:
+            raise ValueError("Choose a target slot.")
+        edits={target:ref}
+        if self.view_mode=="Both":
+            if target+PRE not in self.bank.targets:
+                raise ValueError("No paired preamp at this slot.")
+            if ref!=target:
+                try:
+                    pre_name=self.bank.label(ref+PRE)
+                except ValueError:
+                    raise ValueError("This source has no matching preamp.") from None
+                if pre_name!=self.bank.label(ref)+PRE:
+                    raise ValueError("Source amp and preamp differ. Select them individually.")
+            edits[target+PRE]=ref+PRE
+        pending=self.plan.copy()
+        for k,v in edits.items():
+            if k==v:
+                pending.pop(k,None)
+            else:
+                pending[k]=v
+        for k,v in edits.items():
+            if k!=v:
+                issue=self.bank.issue(k,v,pending)
+                if issue:
+                    raise ValueError(("Preamp: " if k.endswith(PRE) else "")+issue)
+        return pending
+
+    def problem(self,target,ref):
+        try:
+            self.proposal(target,ref)
+            return ""
+        except ValueError as exc:
+            return str(exc)
+
     def library(self):
         old = self.donors.selection()
         self.donors.delete(*self.donors.get_children())
@@ -380,7 +466,8 @@ class Editor:
         query = self.query.get().casefold().strip()
         self.trial_keys = {}
         self.names_btn.pack_forget()
-        if catalog:
+        tmf=catalog and self.source.library and self.source.title!="POD Farm"
+        if catalog and not tmf:
             self.fit_btn.pack_forget()
             if self.source.library:
                 self.names_btn.pack(side="right",before=self.source_picker)
@@ -388,23 +475,42 @@ class Editor:
             self.fit_btn.pack(side="right",before=self.source_picker)
         current = None
         if catalog and self.bank:
+            hd=self.hd_source() if tmf else None
             choices = self.source.choices or [(name,None) for name in self.source.names]
             for i,(name,key) in enumerate(choices):
-                if query not in name.casefold() or (self.source.library and not key and not self.all_names.get() and not query):
+                aliases={"DeitySon":"herbert","Line6ModernHiGain":"x88r soldano","MississippiCriminal":"5150 ii",
+                         "BomberXTC":"ecstasy","AngelPBall":"powerball","DeityLead":"vh4","DeityCrunch":"vh4"}
+                if query not in (name+" "+(key or "")+" "+aliases.get(key,"")).casefold() or (self.source.library and not key and not self.all_names.get() and not query):
                     continue
                 iid = f"catalog-{i}"
                 size,status = "—","Name only"
                 tags = ("alt",) if i%2 else ()
-                if key:
+                reason=""
+                if key in NATIVE:
+                    self.trial_keys[iid]=key
+                    nk=NATIVE[key]+self.suffix
+                    if not hd or nk not in hd.targets:
+                        reason="Import a stock POD image."
+                        status="Need HD file"
+                    else:
+                        size=f"{hd.entries[nk].size:,}"
+                        reason=self.problem(self.slot+self.suffix,self.bank.reference(hd,nk))
+                        status="HD match" if not reason else "HD / size"
+                elif key:
                     self.trial_keys[iid] = key
                     size = f"{self.source.library.entries[key].size:,}"
-                    ref = self.bank.reference(self.source.library,key)
-                    reason = self.bank.issue(self.slot+self.suffix,ref)
-                    status = ("Pro X only" if self.device!="HD Pro X" else "Full only" if self.suffix
-                              else "Other slot" if reason else "Trial")
+                    ref = self.bank.reference(self.source.library,key+self.suffix)
+                    reason = self.problem(self.slot+self.suffix,ref)
+                    dest=self.slot+PRE
+                    moves=(not reason and (self.suffix or self.view_mode=="Both") and dest in self.bank.targets
+                           and self.source.library.entries[key].size>self.bank.targets[dest].capacity)
+                    status = ("Pro X only" if self.device!="HD Pro X" else "Repack" if moves
+                              else "Other slot" if reason else "Grid trial" if self.source.library.entries[key].grids else "Trial")
                     tags += ("edited",)
                 else:
                     tags += ("blocked",)
+                if tmf and self.fit.get() and reason and not query:
+                    continue
                 self.donors.insert("", "end", iid=iid, values=(name,size,"—",status),tags=tags)
         elif self.bank and self.source and self.slots.selection() and self.slot+self.suffix in self.bank.targets:
             target = self.slot + self.suffix
@@ -424,7 +530,7 @@ class Editor:
                     continue
                 excess = entry.size - self.bank.targets[target].capacity
                 ref = self.bank.reference(self.source, source)
-                problem = self.bank.issue(target, ref)
+                problem = self.problem(target, ref)
                 if self.fit.get() and problem and not query:
                     continue
                 cost = (f"{self.source.costs[source]:.1f}" if self.device == "HD500X"
@@ -440,7 +546,7 @@ class Editor:
             total = sum(k.endswith(PRE) == bool(self.suffix) for k in self.source.entries)
             self.source_count.config(text=f"{len(rows)}/{total} {kind}  ·  {len(self.source.inventory)} total")
         else:
-            self.source_count.config(text=f"{len(rows)} shown" if catalog else "")
+            self.source_count.config(text=f"{len(rows)}/{len(self.source.names)} shown" if catalog else "")
         if rows:
             choice = old[0] if old and old[0] in rows else (current if current in rows else rows[0])
             self.donors.selection_set(choice)
@@ -458,7 +564,11 @@ class Editor:
             self.selection_label.config(text=f"Slot {number.strip(' •')}    ·    {kind}    ·    {original}")
         else:
             self.selection_label.config(text="No target slot selected")
-        self.revert_btn.config(state="normal" if self.slots.selection() and target in self.plan else "disabled")
+        both=self.view_mode=="Both"
+        if both and target in self.bank.targets and target+PRE in self.bank.targets:
+            self.selection_label.config(text=f"Full {self.bank.numbers[target]:02} + Preamp {self.bank.numbers[target+PRE]:02}    /    "+self.bank.label(self.plan.get(target+PRE,target+PRE)))
+        self.revert_btn.config(state="normal" if self.slots.selection() and (target in self.plan or (both and target+PRE in self.plan)) else "disabled")
+        self.assign_btn.config(text="Replace both" if both else "Replace preamp" if self.suffix else "Replace amp")
         self.assign_btn.config(state="disabled")
         self.find_btn.pack_forget()
         if not self.assign_btn.winfo_manager():
@@ -467,26 +577,62 @@ class Editor:
         if isinstance(self.source,Catalog) and selected and selected[0] in self.trial_keys:
             key = self.trial_keys[selected[0]]
             src = self.source.library
-            trial = src.entries[key]
-            ref = self.bank.reference(src,key)
-            problem = self.bank.issue(target,ref)
+            if key in NATIVE:
+                hd=self.hd_source()
+                nk=NATIVE[key]+self.suffix
+                self.preview.config(text=f"{nk}    /    Native POD match")
+                if not hd or nk not in hd.targets:
+                    self.capacity.config(text=f"Import the stock {self.bank.device} 2.62 PHF for this HD match.",fg=AMBER)
+                    return
+                if not self.slots.selection() or target not in self.bank.targets:
+                    self.capacity.config(text="Select a target on the left.",fg=AMBER)
+                    return
+                ref=self.bank.reference(hd,nk)
+                problem=self.problem(target,ref)
+                self.capacity.config(text=problem or "Uses the matching stock POD model. Firehawk HD processing differs.",fg=AMBER)
+                if not problem and self.proposal(target,ref)!=self.plan:
+                    self.assign_btn.config(state="normal")
+                return
+            ref = self.bank.reference(src,key+self.suffix)
+            trial = src.entries[key] if not self.suffix else src.preamp_view().entries[key+PRE]
+            problem = self.problem(target,ref)
             current = self.plan.get(target,target)
             if not self.slots.selection() or target not in self.bank.targets:
                 self.preview.config(text=trial.name)
-                self.capacity.config(text="Choose a full amp on the left. Clear Changes only if needed.",fg=AMBER)
+                self.capacity.config(text="Choose an amp slot on the left.",fg=AMBER)
                 return
             before = self.bank.label(current if current!=ref else target)
             self.preview.config(text=f"{before}   →   {trial.name}" if before!=trial.name else trial.name)
             if problem and self.device=="HD Pro X" and not self.suffix:
-                fits = [k for k in self.bank.entries if k not in self.plan and not self.bank.issue(k,ref)]
+                fits = [k for k in self.bank.entries if not k.endswith(PRE) and k not in self.plan and not self.problem(k,ref)]
                 if fits:
                     self.suggestion = min(fits,key=lambda k:self.bank.entries[k].capacity)
                     problem = f"Fits slot {self.bank.numbers[self.suggestion]:02} ({self.bank.label(self.suggestion)}). Select to review."
                     self.assign_btn.pack_forget()
                     self.find_btn.pack(side="right",before=self.revert_btn)
-            if not problem and current!=ref:
-                self.assign_btn.config(state="normal")
+            if not problem:
+                pending=self.proposal(target,ref)
+                if pending!=self.plan:
+                    self.assign_btn.config(state="normal")
+                if self.suffix or both:
+                    try:
+                        need,shift=pre_space.layout(self.bank,pending)
+                    except ValueError as exc:
+                        self.assign_btn.config(state="disabled")
+                        self.capacity.config(text=str(exc),fg=AMBER)
+                        return
+                    if shift:
+                        self.capacity.config(text=f"Experimental repack moves {len(shift)} records. Check the preview before export.",fg=AMBER)
+                        return
+                    self.capacity.config(text="One serial model in both slots, separate controls." if both else "Experimental preamp for the DT. Test offline only.",fg=AMBER)
+                    return
+            elif self.suffix and "more bytes" in problem:
+                if key=="MississippiCriminal" and self.bank.is_stock:
+                    problem="Too large alone. Select Both and slot 13 to fit this model."
             info = " + POD Farm knob settings" if trial.tone else " amp data"
+            if trial.grids and not problem:
+                self.capacity.config(text=f"Grid trial   /   {trial.grids} expanded control grids   /   {trial.size:,} bytes. Knob response untested.",fg=AMBER)
+                return
             self.capacity.config(text=problem or f"{src.title}{info}   •   {trial.size:,} bytes   •   Offline trial",fg=AMBER)
             return
         if isinstance(self.source, Catalog):
@@ -508,13 +654,13 @@ class Editor:
         source = selected[0] + self.suffix
         ref = self.bank.reference(self.source, source)
         free = self.bank.targets[target].capacity - self.source.entries[source].size
-        problem = self.bank.issue(target, ref)
+        problem = self.problem(target, ref)
         fit = problem or f"{free:,} bytes spare"
         costs = self.bank.costs
         dsp = (f"HD500X reference DSP  {costs[target]:.1f} → {self.source.costs[source]:.1f} / 88.4"
                if self.device == "HD500X" and target in costs and source in self.source.costs else "DSP estimate unavailable")
         current = self.plan.get(target,target)
-        same = current == ref
+        same = (self.proposal(target,ref)==self.plan) if not problem else False
         before, after = self.bank.label(current), self.bank.label(ref)
         self.preview.config(text=f"{before}   →   {after}" if not same else before)
         hint = "Choose a different amp from the library." if same else "Click Replace amp to preview the swap. You can undo it."
@@ -522,7 +668,7 @@ class Editor:
             self.preview.config(text=f"{self.bank.label(target)}   →   {after}")
             hint = "Replaced in your preview. Save a copy when you’re ready."
         if problem:
-            fits = [k for k in self.bank.entries if k not in self.plan and not self.bank.issue(k,ref)
+            fits = [k for k in self.bank.entries if k not in self.plan and k.endswith(PRE)==bool(self.suffix) and not self.problem(k,ref)
                     and k != ref and self.bank.label(k) != after]
             if fits:
                 self.suggestion = min(fits,key=lambda k:self.bank.entries[k].capacity)
@@ -533,7 +679,7 @@ class Editor:
         if self.technical.get():
             hint = f"{fit}     •     {dsp}"
         self.capacity.config(text=problem or hint,fg=AMBER if problem else SOFT)
-        if not problem and ref != self.plan.get(target, target):
+        if not problem and not same:
             self.assign_btn.config(state="normal")
 
     def find_slot(self):
@@ -586,21 +732,20 @@ class Editor:
         if isinstance(origin,Catalog):
             if donor not in self.trial_keys:
                 return self.notify("Name only. Select an amp marked Trial.",AMBER)
-            source = self.bank.reference(origin.library,self.trial_keys[donor])
+            key=self.trial_keys[donor]
+            if key in NATIVE:
+                hd=self.hd_source()
+                if not hd or NATIVE[key]+self.suffix not in hd.entries:
+                    return self.notify("Import the matching stock POD firmware for this HD model.",AMBER)
+                source=self.bank.reference(hd,NATIVE[key]+self.suffix)
+            else:
+                source = self.bank.reference(origin.library,key+self.suffix)
         else:
             source = self.bank.reference(origin, donor + self.suffix)
-        reason = self.bank.issue(target, source) if source!=target else ""
-        if reason:
-            self.notify(reason, AMBER)
-            return
-        if self.plan.get(target, target) == source:
-            return
-        pending = self.plan.copy()
-        if target == source:
-            pending.pop(target,None)
-        else:
-            pending[target] = source
         try:
+            pending=self.proposal(target,source)
+            if pending==self.plan:
+                return
             self.bank.validate(pending)
         except ValueError as exc:
             return self.notify(str(exc),AMBER)
@@ -713,7 +858,7 @@ class Editor:
         for name in (*MODELS, *SOURCES):
             if name == next(iter(SOURCES)):
                 label(win, "Other amp sources", AMBER, 12, True).pack(fill="x", pady=(12, 2))
-                label(win, "Firehawk offers experimental Pro X full amps. AMPLIFi is a name catalog.", SOFT, 9).pack(fill="x")
+                label(win, "Firehawk 1.30 and AMPLIFi TT 2.61 offer 83 Pro X trials. Choose Full, Preamp or Both.", SOFT, 9).pack(fill="x")
             label(win, name, INK, 10, True).pack(fill="x", pady=(6, 0))
             path = self.paths.get(name)
             label(win, str(path) if path else "Missing or unsupported version", MINT if path else SOFT,
@@ -790,7 +935,11 @@ class Editor:
             try:
                 report=self.bank.export(self.plan, Path(name))
                 self.saved[self.device] = self.plan.copy()
-                self.notify(f"Exported {Path(name).name}   •   {len(report['changes'])} edits verified. Offline only.", MINT)
+                moved=len(report.get("relocated_bytes_left",{}))
+                if moved:
+                    self.notify(f"Verified offline. {len(report['changes'])} edits, {moved} records moved. Do not flash.",AMBER)
+                else:
+                    self.notify(f"Exported {Path(name).name}   •   {len(report['changes'])} edits verified. Offline only.", MINT)
                 return Path(name)
             except (ValueError, OSError) as exc:
                 messagebox.showerror("Build offline image", str(exc), parent=self.root)

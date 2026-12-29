@@ -12,6 +12,45 @@ from studio import Studio
 import dt_view
 
 class Routing(unittest.TestCase):
+    def test_setlist_labels(self):
+        from rig_data import headers
+        from patch_book import setlist_names
+        for device,first,ext in (("HD Pro X","Best of HD",".pxs"),("HD500X","Best Of HD",".5xs")):
+            with self.subTest(device=device),tempfile.TemporaryDirectory() as d:
+                r=Rig(discover()[device])
+                expected=[first,"FX Heavy","Songs / Style","Bass/Aco/Voc","L6LINK <-> DT","Variax","User 1","User 2"]
+                self.assertEqual(r.labels,expected)
+                self.assertEqual(len(r.tones),512)
+                self.assertEqual([t[:16].rstrip(b"\0 ") for t in r.tones[256::64]],
+                                 [b"One Coil Brit",b"Black Dog",b"New Tone",b"New Tone"])
+                bundle=b"H5EB"+headers(device)[1][4:]
+                for i,label in enumerate(expected):
+                    r.index=64*i
+                    out=Path(d)/(str(i)+ext)
+                    r.save(out,True)
+                    data=out.read_bytes()
+                    self.assertEqual(data[40:56].rstrip(b"\0 "),label.encode())
+                    self.assertEqual(data[96:96+4096],r.data)
+                    bundle+=data[:40]+(b"My own set" if i==4 else label.encode()).ljust(16,b" ")+data[56:]
+                path=Path(d)/("mine"+ext[:-1]+"b")
+                path.write_bytes(bundle)
+                r.open(path)
+                self.assertEqual(r.labels[4],"My own set")
+                r.index=256
+                out=Path(d)/("again"+ext)
+                r.save(out,True)
+                r.open(out)
+                self.assertEqual(r.labels,["My own set"])
+                self.assertEqual(r.data[:16].rstrip(b"\0 "),b"One Coil Brit")
+                r.open()
+                self.assertEqual(r.labels,expected)
+        def table(label):
+            raw=b"RENAME SET LIST\0"+b"".join(n.ljust(16)+b"\0" for n in [label]+[b"User"]*7)
+            return b"".join(raw[i:i+4][::-1] for i in range(0,len(raw),4))
+        self.assertEqual(setlist_names({0:table(b"My gigs")})[0],"My gigs")
+        self.assertEqual(setlist_names({0:table(b"A"),1:table(b"B")})[0],"Setlist 1")
+        self.assertEqual(setlist_names({0:table(b"A")[:-4]})[0],"Setlist 1")
+
     def test_effects_and_loop(self):
         for device in ("HD Pro X","HD500X"):
             with self.subTest(device=device),tempfile.TemporaryDirectory() as d:
@@ -127,6 +166,13 @@ class Routing(unittest.TestCase):
         root.geometry("1010x720")
         root.update()
         r=live.rig
+        self.assertEqual(list(live.group["values"]),r.labels)
+        for n in (4,6,7,0):
+            live.group.current(n)
+            live.group.event_generate("<<ComboboxSelected>>")
+            root.update()
+            self.assertEqual(r.index,64*n)
+            self.assertEqual(live.group.get(),r.labels[n])
         grid=live.grid
         self.assertEqual(len(grid.boxes),12)
         self.assertEqual(len(grid.targets),7)

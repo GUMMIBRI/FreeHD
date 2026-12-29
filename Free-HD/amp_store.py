@@ -81,8 +81,8 @@ class Store:
             if copy.library:
                 for key,trial in copy.library.entries.items():
                     if not trial.tone:
-                        self.save_amp("Firehawk",trial.name,trial.data+trial.route)
-            store_file(base/"names.json",json_bytes(copy.names))
+                        self.save_amp("AMPLIFi TT" if copy.title.startswith("AMPLIFi") else "Firehawk",trial.name,trial.data+trial.route)
+            store_file(base/"names-tmf-v2.json",json_bytes(copy.names))
         store_file(base/"complete",digest.encode())
         self.library[digest]=copy
         return copy
@@ -129,7 +129,7 @@ class Store:
         lib=Library(other.path,tone)
         if lib.farm_key:
             t=lib.entries[lib.farm_key]
-            self.save_amp("Firehawk",t.name+" - Farm controls",t.data+t.route)
+            self.save_amp("AMPLIFi TT" if lib.title.startswith("AMPLIFi") else "Firehawk",t.name+" - Farm controls",t.data+t.route)
         return paired(catalog,lib)
 
     def reopen(self):
@@ -144,6 +144,8 @@ class Store:
                     item.display_name=json.loads(read_image(folder/"source.json"))["filename"]
                 else:
                     item=tmf_catalog(path)
+                    if item.library and not (folder/"names-tmf-v2.json").exists():
+                        self.snapshot(item)
                 self.library[folder.name]=item
                 yield item
             except (ValueError,TypeError,KeyError,OSError) as exc:

@@ -1,4 +1,4 @@
-"""Route plans for the measured POD HD Pro X 2.62 full amp section."""
+"""Route plans for the measured POD HD Pro X 2.62 amp and preamp sections."""
 from functools import lru_cache
 import hashlib
 import json
@@ -21,17 +21,22 @@ def ranges():
 
 
 def recognized(bank,entry, *, identify=False):
-    if bank.device!="HD Pro X" or entry.size<64 or entry.size>65536 or (not identify and entry.name not in NAMES.values()):
+    if bank.device!="HD Pro X" or entry.size<64 or entry.size>65536 or (not identify and entry.name not in NAMES.values() and entry.name.removesuffix(" Pre") not in NAMES.values()):
         return None
     try:
         selector = tag(bank.stream,entry)
         positions,capacity,_ = copies(bank.stream,selector)
     except ValueError:
         return None
+    matches=[]
+    label=entry.name.removesuffix(" Pre") if selector<0x1034 else entry.name
     for key,name in NAMES.items():
-        if (identify or name==entry.name) and trial_match(bank,entry,positions,capacity,key):
-            return key
-    return None
+        if (identify or name==label) and trial_match(bank,entry,positions,capacity,key):
+            if name==label:
+                return key
+            matches.append(key)
+    # Two labels can have the same graph and settings. Do not relabel an ambiguous match.
+    return matches[0] if len(matches)==1 else None
 
 
 def trial_match(bank,entry,positions,capacity,key):
@@ -69,11 +74,13 @@ def copies(stream, selector):
 
 
 def check(bank,slot,dst,trial):
-    require(bank.device=="HD Pro X" and not slot.endswith(" Pre"),
-            "Firehawk trials use Full amp on HD Pro X 2.62.")
-    require(dst.record-dst.start==800 and dst.size>=16,"Unrecognized full amp descriptor.")
-    require(trial.size<=dst.capacity, f"Needs {trial.size-dst.capacity:,} more bytes.")
+    pre=slot.endswith(" Pre")
+    require(bank.device=="HD Pro X","TMF conversions need HD Pro X 2.62.")
+    require(pre==trial.preamp,"Choose the matching amp type.")
+    require(dst.record-dst.start==(560 if pre else 800) and dst.size>=16,"Unrecognized Pro X control layout.")
+    require(pre or trial.size<=dst.capacity, f"Needs {trial.size-dst.capacity:,} more bytes.")
     selector = tag(bank.stream,dst)
+    require((0x1000<=selector<0x1034)==pre,"Unexpected processing chain type.")
     positions,size,sha = copies(bank.stream,selector)
     require(len(trial.route)<=size, "The processing chain does not fit.")
     if selector not in bank.route_checks:
@@ -81,8 +88,8 @@ def check(bank,slot,dst,trial):
         uses = bank.stream.count(struct.pack(">II",0x10000000,selector))
         bank.route_checks[selector] = (original,uses)
     original,uses = bank.route_checks[selector]
-    require(uses==1,"This processing chain is shared. Select another full amp.")
-    require(original or recognized(bank,dst),"Unknown custom chain. Select an original full amp.")
+    require(uses==1,"This processing chain is shared. Select another slot.")
+    require(original or recognized(bank,dst),"Unknown custom chain. Select an original slot.")
     return selector,positions
 
 
@@ -124,6 +131,7 @@ def compatible_route(bank, donor, entry):
 
 def write_trial(bank,modified,slot,dst,src):
     selector,positions = check(bank,slot,dst,src)
+    require(src.size<=dst.capacity,'Insufficient preamp space.')
     name = src.name.encode("ascii")
     require(len(name)<32, "Model name is too long.")
     name = name.ljust(32,b"\0")
@@ -152,6 +160,7 @@ def verify_trial(bank,after,reversed_stream,slot,dst,entry,src):
         reversed_stream[a:b] = bank.stream[a:b]
     return dict(processing_stages=len(src.route)//12-1, routing_copies=len(positions),
                 source_settings=src.settings,source_curves=src.curves,curve_points=src.points,
+                source_curve_points=src.points-18*src.grids, expanded_grids=src.grids,
                 graph_and_settings_sha256=hashlib.sha256(src.data[8:]+src.route).hexdigest(),
                 farm_tone=src.tone.name if src.tone else None, farm_tone_sha256=src.tone_hash or None,
-                runtime="Unverified full-slot trial. No separate preamp conversion.")
+                runtime="Unverified preamp trial." if slot.endswith(" Pre") else "Unverified full-slot trial.")

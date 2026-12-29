@@ -24,6 +24,36 @@ def sections(stream):
     return parts
 
 
+def setlist_names(parts):
+    """Read the two copies of the eight 16-character PHF display labels."""
+    tables=set()
+    anchor=b"RENAME SET LIST\0"
+    for number in (0,1):
+        raw=parts.get(number,b"")
+        if not raw or len(raw)%4:
+            continue
+        data=bytearray(len(raw))
+        for i in range(4):
+            data[i::4]=raw[3-i::4]
+        if data.count(anchor)!=1:
+            continue
+        start=data.index(anchor)+len(anchor)
+        table=data[start:start+8*17]
+        if len(table)!=8*17 or any(table[16::17]):
+            continue
+        names=[]
+        for i in range(8):
+            field=table[i*17:i*17+16].rstrip(b"\0 ")
+            if not field or any(c<32 or c>126 for c in field):
+                break
+            names.append(field.decode("ascii"))
+        if len(names)==8:
+            tables.add(tuple(names))
+    if len(tables)==1:
+        return next(iter(tables))
+    return tuple(f"Setlist {i+1}" for i in range(8))
+
+
 class Profile:
     def __init__(self, path):
         bank = Bank(None, Path(path))
@@ -34,6 +64,8 @@ class Profile:
         self.others = {}
         self.factory = []
         parts = sections(bank.stream)
+        self.setlist_names=setlist_names(parts)
+        self.setlists=[]
         directory = parts.get(13,b'')
         if directory.startswith(b'L6TD'):
             for offset in (48,64,*range(80,168,8)):
@@ -48,6 +80,7 @@ class Profile:
         for number,data in sorted(parts.items()):
             if number not in (*range(2,12),14) or len(data)!=64*4096:
                 continue
+            first=len(self.factory)
             for i in range(64):
                 raw = data[i*4096:(i+1)*4096]
                 if raw[44:46]!=b'\x05\x07' or raw[300:302]!=b'\x05\x08':
@@ -55,6 +88,13 @@ class Profile:
                 name = text(b''.join(raw[k:k+4][::-1] for k in range(0,32,4)))
                 location = f"{number:02}.bin   {i//4+1:02}{'ABCD'[i%4]}"
                 self.factory.append((location,name,raw))
+            # Three extra copies of bank 2 appear in stock 2.62. Keep distinct
+            # custom sections accessible without treating copies as device banks.
+            if len(self.factory)-first==64:
+                if 2<=number<=9:
+                    self.setlists.append((self.setlist_names[number-2],first))
+                elif data!=parts.get(2):
+                    self.setlists.append((f"Extra {number:02}",first))
 
     def amp(self, code):
         if code == EMPTY:
