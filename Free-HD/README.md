@@ -1,8 +1,8 @@
-# Free HD Studio
+# Free HD
 
-Open **Free HD Studio.exe**. Live Editor opens first. Select **Open firmware** to use the saved names from your POD HD Pro X or HD500X image. The optional local startup-profile.txt names the initial file. It does not identify what is installed on the hardware.
+Run **Free-HD.exe** from the Windows download. Live Editor opens first. Choose **CFW Builder** in the same window to edit firmware. Select **Open firmware** to use the saved names from your POD HD Pro X or HD500X image. The optional local startup-profile.txt names the initial file. It does not identify what is installed on the hardware.
 
-**FreeHD does not unlock HD Model Packs.** Free HD Studio can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
+**Free HD does not unlock HD Model Packs.** Free HD can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
 
 ## Live Editor
 
@@ -32,11 +32,11 @@ Choose your own HD Pro X P26 or HD500X P25 main firmware with the 2.62 layout. C
 
 The Firehawk conversion is experimental and limited to selected Pro X records. POD Farm supplies catalog information and selected defaults. See [Firehawk trial notes](FIREHAWK.md) for the limitations.
 
-Use Python 3.11 with Tk on Windows. From this folder, run **Start HD Builder.cmd** for the source version or build the portable executable with these commands.
+Use Python 3.11 with Tk on Windows. From this folder, run **Start Free HD.cmd** for the source version or build the portable executable with these commands.
 
 ```powershell
 python -m pip install pyinstaller==6.22.3
-python -m PyInstaller --noconfirm "Free HD Studio.spec"
+python -m PyInstaller --noconfirm "Free HD.spec"
 ```
 
 Run `python -B -m unittest discover -v` from this folder. Integration tests need your own P25 and P26 2.62 originals, Firehawk 1.30 files, and local installations or samples for the sources being tested. Some tests depend on specific local custom files. These are not distributed. The packaging checks use `--test-studio`, `--self-test` and `--test-import` with the original inputs available. See [third-party notices](../DT-Studio/notices) and [preset format credits](CREDITS.md).

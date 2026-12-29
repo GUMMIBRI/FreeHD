@@ -22,7 +22,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='Free HD Studio',
+    name='Free HD',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
