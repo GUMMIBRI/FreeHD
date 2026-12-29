@@ -10,7 +10,9 @@ from firehawk_hd import Trial
 def layout(bank,plan):
     """Compute minimal leftward moves, in 16-byte units. Never grow the section."""
     import sections
+    import prox
     sizes={}
+    compactable = set()
     need={}
     for k,ref in plan.items():
         if k not in bank.targets or ref.startswith(sections.REPAIR):
@@ -18,6 +20,11 @@ def layout(bank,plan):
         donor,key=bank.resolve(ref)
         src=donor.entries[key]
         sizes[k]=src.size
+        if isinstance(src,Trial) and not src.preamp:
+            dst = bank.targets[k]
+            sizes[k] = prox.prepare(bank,k,dst,src)[2].size
+            if dst.record-dst.start==800:
+                compactable.add(k)
         if src.size>bank.targets[k].capacity:
             require(isinstance(src,Trial) and k.endswith(" Pre"),"This replacement cannot be moved.")
             need[k]=src.size
@@ -48,6 +55,9 @@ def layout(bank,plan):
         size=sizes.get(k,e.size)
         # Use the known allocation only. Do not count alignment padding as free.
         debt=max(0,debt+size-e.capacity)
+        # A newly generated six-control descriptor has 240 trailing zero bytes.
+        if debt and k in compactable:
+            debt=max(0,debt-240)
         debt=(debt+15)//16*16
         if debt:
             shift[k]=debt
@@ -69,6 +79,24 @@ def assemble(bank,plan,need,shift):
     data=bytearray(stream)
     base=stream.index(b"L6TD")
     directory=base+word(stream,base+28)
+    # Compact only new six-control records when the following shift would overlap.
+    for k,ref in regular.items():
+        if k not in before or k.endswith(" Pre"):
+            continue
+        donor,key=bank.resolve(ref)
+        if not isinstance(donor.entries[key],Trial):
+            continue
+        e=before[k]
+        following=list(before.values())[bank.numbers[k]]
+        if e.end-shift.get(k,0)<=following.start-shift.get(list(before)[bank.numbers[k]],0):
+            continue
+        require(e.record-e.start==800 and word(stream,e.start+8)==10 and
+                not any(stream[e.start+560:e.record]),"No spare control padding.")
+        pos=directory+16*(bank.numbers[k]-1)+12
+        data[e.record-240:e.end] = stream[e.record:e.end]+bytes(240)
+        struct.pack_into(">I",data,pos,e.record-240-base)
+    stream=bytes(data)
+    before,_=read_directory(stream)
     # Sources always come from the immutable intermediate image.
     for k in shift:
         e=before[k]

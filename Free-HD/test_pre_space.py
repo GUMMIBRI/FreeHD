@@ -43,9 +43,10 @@ class Pairs(unittest.TestCase):
             expected=donor.entries[key]
             self.assertEqual(y.name,expected.name)
             selector=prox.tag(r.stream,y)
-            self.assertEqual(selector,prox.tag(b.stream,e))
+            expected_sel,positions,expected=prox.prepare(b,k,e,expected)
+            self.assertEqual(selector,expected_sel)
             self.assertEqual(r.stream[y.record+8:y.end],expected.record(selector))
-            for pos in prox.copies(r.stream,selector)[0]:
+            for pos in positions:
                 self.assertEqual(r.stream[pos:pos+len(expected.route)],expected.route)
         return report,r
 

@@ -55,6 +55,15 @@ class CustomTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.tmp = Path(directory.name)
 
+    def assert_preserved_prefix(self, before, after, end):
+        expected=bytearray(before.stream[:end])
+        if before.device=="HD Pro X":
+            # The two section sums are the only allowed difference before the edit.
+            field=before.stream.index(b"L6TD")-16
+            self.assertNotEqual(expected[field:field+8],after.stream[field:field+8])
+            expected[field:field+8]=after.stream[field:field+8]
+        self.assertEqual(after.stream[:end],expected)
+
     def test_reopen_twice_without_stock_or_sidecar(self):
         for device, original in self.banks.items():
             with self.subTest(device=device):
@@ -77,7 +86,7 @@ class CustomTests(unittest.TestCase):
                 latest = Bank(device,second)
                 self.assertEqual(latest.label("Tweed B-Man Nrm Pre"),"Line 6 Doom Pre")
                 e = original.entries["Tweed B-Man Nrm Pre"]
-                self.assertEqual(latest.stream[:e.start+4],reopened.stream[:e.start+4])
+                self.assert_preserved_prefix(reopened,latest,e.start+4)
                 self.assertEqual(latest.stream[e.end:],reopened.stream[e.end:])
                 # The existing zero-filled space is enough to grow this slot again.
                 image,_ = latest.assemble({"Tweed B-Man Nrm":"Bomber Uber"})
@@ -103,7 +112,7 @@ class CustomTests(unittest.TestCase):
                 result = Bank(None,target)
                 self.assertEqual(result.label("Tweed B-Man Nrm"),"Custom 5150")
                 e = original.entries["Tweed B-Man Nrm"]
-                self.assertEqual(bank.stream[:e.start+4],result.stream[:e.start+4])
+                self.assert_preserved_prefix(bank,result,e.start+4)
                 self.assertEqual(bank.stream[e.end:],result.stream[e.end:])
                 self.assertEqual(source.read_bytes(),data)
                 self.assertTrue(bank.issue("Flip Top","Super O"))

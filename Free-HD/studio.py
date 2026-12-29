@@ -553,7 +553,7 @@ class Studio:
             if f is not None:
                 f.pack_forget()
         (self.live.frame if not index else e.start_page or e.workspace).pack(fill="both",expand=True)
-        self.root.title("Free HD   /   "+("CFW Builder" if index else "Live Editor"))
+        self.root.title("Free HD 0.4.0 Preview 5   /   "+("CFW Builder" if index else "Live Editor"))
         for j,b in enumerate(self.tabs):
             b.config(bg=MINT if j==index else EDGE)
         self.mode.config(text="Builder to Live" if index else "Live to Builder")

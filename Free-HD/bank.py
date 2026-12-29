@@ -452,8 +452,13 @@ class Bank:
                     f"{donor.source.name} changed. Add the original extraction file again.")
         need,shift=pre_space.layout(self,plan)
         if need:
-            return pre_space.assemble(self,plan,need,shift)
-        return self._write(plan)
+            image,report = pre_space.assemble(self,plan,need,shift)
+        else:
+            image,report = self._write(plan)
+        if self.device=="HD Pro X":
+            from pro_integrity import finish
+            return finish(self,image,report)
+        return image,report
 
     def _write(self,plan):
         modified = bytearray(self.stream)
@@ -505,8 +510,7 @@ class Bank:
                 info = prox.verify_trial(self,after,reversed_stream,name,dst,entry,src)
                 changes.append(dict(slot=name,previous_amp=dst.name,amp=src.name,
                                     donor_file=donor.source.name, donor_sha256=donor.digest,
-                                    donor_slot=key,parameter_bytes=src.size,
-                                    padding_bytes=dst.capacity-src.size,**info))
+                                    donor_slot=key,**info))
                 continue
             require((entry.start, entry.record, entry.code) == (dst.start, dst.record, dst.code)
                     and entry.name == src.name and entry.size == src.size
@@ -541,6 +545,12 @@ class Bank:
             require(read_image(self.source)==self.image,"Target changed. Reopen it first.")
             image,report=self.image,self.project(plan)
             report.update(changes=[],output_sha256=self.digest,checks="Exact copy without changes.")
+        if self.device=="HD Pro X":
+            from pro_lcd import audit
+            if not plan:
+                from pro_integrity import inspect
+                report["internal_checks"] = inspect(self.stream)
+            report["amp_edit_lcd"] = audit(self,plan,image)
         side = Path(str(target) + ".json")
         if not write_files({side:json.dumps(report, indent=2).encode(),target:image},approve):
             return None

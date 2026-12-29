@@ -46,7 +46,7 @@ class ConversionTests(unittest.TestCase):
                          [258]*4+[259,258,256]+[258]*8+[128,128,270])
         for key in NAMES:
             self.assertEqual(self.fx.entries[key],self.rack.entries[key])
-        self.assertEqual(sum(not self.target.issue(k,self.ref) for k in self.target.entries),19)
+        self.assertEqual(sum(not self.target.issue(k,self.ref) for k in self.target.entries),13)
 
     def test_all_thirteen_and_both_copies(self):
         bank = self.target
@@ -65,7 +65,9 @@ class ConversionTests(unittest.TestCase):
             dst = result.entries[slot]
             self.assertEqual(dst.name,trial.name)
             selector = word(result.stream,dst.record+12)
-            offsets,_,_ = prox.copies(result.stream,selector)
+            _,offsets,trial = prox.prepare(bank,slot,bank.entries[slot],trial)
+            self.assertEqual(prox.recognized(result,dst),ref.split("/")[1])
+            self.assertEqual(word(result.stream,dst.start+8),10)
             for pos in offsets:
                 self.assertEqual(result.stream[pos:pos+len(trial.route)],trial.route)
             self.assertEqual(result.stream[dst.record+16:dst.end],trial.data[8:])

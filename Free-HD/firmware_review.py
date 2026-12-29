@@ -35,6 +35,7 @@ class Review:
     block_count: int
     section_error: str
     digest: str
+    integrity: dict
 
 
 def review(bank, plan):
@@ -84,8 +85,12 @@ def review(bank, plan):
         others = tuple(n for n in group if n != number)
         rows.append(Row(number,slot or "",name,match,status,partners,others,uses[code],slot in plan))
     cabs = sum(b.group == 3 for b in result.blocks.values())
+    checks = {}
+    if result.device=="HD Pro X":
+        from pro_integrity import inspect
+        checks = inspect(result.stream)
     return Review(rows,len(rig.tones),unresolved,moved,cabs,len(result.blocks),
-                  result.section_error,result.digest)
+                  result.section_error,result.digest,checks)
 
 
 def show(editor):
@@ -114,6 +119,34 @@ def show(editor):
     summary = (f"{len(rows)-issues}/{len(rows)} amp labels matched   ·   {result.presets} presets   ·   "
                f"{result.unresolved} with unresolved amp IDs   ·   {result.cab_count} cabs")
     label(win,summary,AMBER if issues or result.unresolved else MINT,10,True).pack(fill="x",pady=(6,0))
+    if result.integrity:
+        label(win,result.integrity["message"],MINT if result.integrity["status"]=="passed" else AMBER,
+              10,True,wraplength=770).pack(fill="x")
+    if result.integrity.get("status")=="mismatch":
+        from pro_integrity import EDITABLE, repair_copy
+        from tkinter import filedialog
+        def repair():
+            name = filedialog.asksaveasfilename(parent=win,title="Save a repaired copy",
+                    defaultextension=".phf",initialfile=Path(source).stem+"-repaired.phf",
+                    filetypes=[("Pro X firmware","*.phf")],confirmoverwrite=False)
+            if not name:
+                return
+            try:
+                fixed = repair_copy(editor.bank,Path(name))
+            except (ValueError,OSError) as exc:
+                return messagebox.showerror("Repair checksums",str(exc),parent=win)
+            messagebox.showinfo("Repaired copy saved",
+                f"Verified 15 sections and both controllers. Updated sections {', '.join(map(str,fixed))}."
+                f"\n\n{name}\n\nThe original is still open. Open the new copy to edit it.",parent=win)
+        if editor.plan:
+            label(win,"Reopen the saved file without pending edits to repair its checksums.",AMBER).pack(fill="x")
+        elif set(result.integrity["failed_sections"]).issubset(EDITABLE):
+            strip=tk.Frame(win,bg=BG)
+            strip.pack(fill="x",pady=4)
+            button(strip,"Save repaired copy",repair).pack(side="left")
+            label(strip,"Only checksums change. This cannot recover damaged model data.",SOFT).pack(side="left",padx=8)
+        else:
+            label(win,"An unrelated section failed. Repair unavailable for this file.",AMBER).pack(fill="x")
     if result.section_error:
         label(win,result.section_error,AMBER,wraplength=695).pack(fill="x")
     if editor.plan:

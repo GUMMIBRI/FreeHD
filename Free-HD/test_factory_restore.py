@@ -21,8 +21,9 @@ class FactoryTests(unittest.TestCase):
         with TemporaryDirectory() as d:
             d = Path(d)
             single,shared,dest = (d/n for n in ("first.phf","second.phf","fixed.phf"))
-            # Free an unrelated native route and share the converted chain.
-            stock.export({slot:stock.reference(tt,"CaliCrunch"),"Super O":"Small Tweed"},single)
+            # A full-length conversion needs a matching spare for the alias.
+            self.assertIn("168 more bytes",stock.issue(slot,stock.reference(tt,"CaliCrunch")))
+            stock.export({slot:stock.reference(tt,"Line6SpinalPuppet"),"ANGEL F-Ball":"Small Tweed"},single)
             Bank(None,single).export({one:slot},shared)
             root=tk.Tk()
             root.withdraw()
@@ -49,7 +50,7 @@ class FactoryTests(unittest.TestCase):
                 report=e.bank.export(e.plan,dest)
                 self.assertEqual(report["changes"][0]["preserved_slots"],[1])
                 result=Bank(None,dest)
-                self.assertEqual(prox.recognized(result,result.entries[one]),"CaliCrunch")
+                self.assertEqual(prox.recognized(result,result.entries[one]),"Line6SpinalPuppet")
                 self.assertEqual(result.matched_name(slot),slot)
                 for k,before in e.bank.entries.items():
                     after=result.entries[k]
@@ -72,7 +73,7 @@ class FactoryTests(unittest.TestCase):
                 changed.export(e.plan,d/"second-restore.phf")
                 restored = Bank(None,d/"second-restore.phf")
                 self.assertEqual(restored.matched_name(slot),slot)
-                self.assertEqual(prox.recognized(restored,restored.entries[one]),"CaliCrunch")
+                self.assertEqual(prox.recognized(restored,restored.entries[one]),"Line6SpinalPuppet")
                 project=e.bank.load(Path(str(dest)+".json"))
                 self.assertEqual(e.bank.assemble(project)[0],dest.read_bytes())
             finally:

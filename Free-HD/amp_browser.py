@@ -164,7 +164,11 @@ def collect(editor,origin):
         token = identity(origin,key)
         if editor.view_mode=="Both":
             token = token,token
-        yield Choice(origin,key,name,label,text,trial.size,ref,status,issue,source=origin.title,token=token)
+        size = trial.size
+        if not suffix and not issue and target in bank.targets:
+            from prox import prepare
+            size = prepare(bank,target,bank.targets[target],trial)[2].size
+        yield Choice(origin,key,name,label,text,size,ref,status,issue,source=origin.title,token=token)
 
 
 def unique(rows, device=None, query=""):

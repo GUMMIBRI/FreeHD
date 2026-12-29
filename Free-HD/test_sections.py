@@ -72,7 +72,13 @@ class SectionTests(unittest.TestCase):
         reread=Bank(None,self.target)
         self.assertEqual(reread.targets[name].name,"Bomber Uber")
         raw[d.start+48:d.start+80]=reread.stream[d.start+48:d.start+80]
-        self.assertEqual(reread.stream,raw)
+        from pro_integrity import directory, inspect, sums
+        import struct
+        header,start,stop=directory(raw)[13]
+        self.assertTrue(start <= d.start+48 < d.start+80 <= stop)
+        struct.pack_into(">II",raw,header+20,*sums(raw,start,stop))
+        self.assertEqual(inspect(reread.stream)["status"],"passed")
+        self.assertTrue(reread.stream==raw,"Panel repair changed unrelated bytes")
         e.undo()
         self.assertFalse(e.plan)
 

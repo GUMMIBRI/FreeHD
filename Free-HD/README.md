@@ -37,6 +37,18 @@ In **CFW Builder**, open your target and click **Check firmware**. Free HD reads
 
 Choose **Restore stock** for a supported slot after adding an original 2.62 image for your target. **Discard edit** returns a draft slot to its state when opened. After export, choose **Use this firmware** to open the saved result in Live Editor. Free HD checks that the draft and the exported bytes still match before reusing the file.
 
+### Checking an HD Pro X 2.62 export
+
+Open the exported PHF and choose **Check firmware**. Look for **15/15 section checks** and **2/2 controller checks**. These verify the contents of the file. Only a hardware test can establish whether the POD installed and runs it.
+
+An edited export updates checksums in the audio sections it changes. Saving an unchanged file preserves its exact bytes, including any old mismatches. For an older editor export, open the file with no pending edits and choose **Check firmware → Save repaired copy**. Choose a new .phf filename and reopen the copy to verify it. The button appears only for a recognized Pro X layout with errors confined to the two controller sections and the model section. The repair updates additive checksums without replacing models or presets. It cannot distinguish stale sums from corrupt content. Use only a known export and keep your original. If other sections fail, rebuild from your original 2.62 image. The companion JSON report lists the results under `internal_checks`.
+
+### HD Pro X Amp Edit display
+
+For a recognized Pro X 2.62 image, **CFW Builder → Panel names → Amps** shows two LCD strips. Select a row to compare the full amp with the preamp that originally shared its position. The slots can now hold different models. The preview draws the proposed names with the compact font from your own firmware. The preset title and the names in an external editor are separate.
+
+When a recognized model has an outdated label, export offers to correct it, keep it, or cancel. Use **Panel names** to review all suggested corrections first. **Undo** reverses a correction in your draft. Free HD leaves unknown records alone. For supported Pro X images the export report includes `amp_edit_lcd` with measured text widths by model ID and any unverified IDs. This check reads back the actual exported file contents. It does not establish which image the hardware installed, which slot is selected, or whether the device is running it.
+
 ### Keep your amps with Free HD
 
 Choose **Add to library** to import one or more firmware files. Opening a target from Live Editor or CFW Builder saves a local copy too. **My firmware** reopens saved POD targets by name. The short identifier distinguishes different edits with the same filename. Save a project separately to keep a draft.

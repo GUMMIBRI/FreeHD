@@ -35,7 +35,7 @@ def users(bank, selector):
     return slots
 
 
-def available(bank, stock, selector, length):
+def available(bank, stock, selector, length, exact=False):
     # Only a vacant factory chain of the same kind with two intact copies.
     options = []
     for key, entry in stock.targets.items():
@@ -43,7 +43,7 @@ def available(bank, stock, selector, length):
         if candidate not in prox.ranges() or (candidate<0x1034)!=(selector<0x1034):
             continue
         places, capacity, expected = prox.copies(bank.stream,candidate)
-        if capacity<length or bank.stream.count(struct.pack(">II",0x10000000,candidate)):
+        if capacity<length or (exact and capacity!=length) or bank.stream.count(struct.pack(">II",0x10000000,candidate)):
             continue
         if not all(hashlib.sha256(bank.stream[p:p+capacity]).hexdigest()==expected for p in places):
             continue
@@ -69,18 +69,17 @@ def prepare(bank, stock, key):
     require(users(stock,sel)==[key],"The factory processing chain is shared.")
     current = users(bank,sel)
     require(current,"The original processing chain is unreferenced and cannot be identified.")
-    matches = [prox.recognized(bank,bank.targets[k]) for k in current]
+    matches = [prox.recognized(bank,bank.targets[k],identify=True) for k in current]
     require(all(matches) and len(set(matches))==1 and all(not bank.targets[k].shared for k in current),
             "Unrecognized processing chain or shared amp data. Restore cancelled.")
-    model = matches[0]
-    _, used = (prox.VETTA_HASHES[model] if model in prox.VETTA_HASHES else prox.reference()[1][model])
+    used = prox.used_length(bank,sel)
     require(all(bank.stream[p+used:p+size]==stock.stream[p+used:p+size] for p in positions),
             "Unknown data follows this model. Restore cancelled.")
     writes = [(p,stock.stream[p:p+size]) for p in positions]
     aliases = tuple(k for k in current if k!=key)
     spare = None
     if aliases:
-        _,spare,locations = available(bank,stock,sel,used)
+        _,spare,locations = available(bank,stock,sel,used,exact=used==size)
         # Move only the active chain, preserving every alias's descriptor and settings.
         active = bank.stream[positions[0]:positions[0]+used]
         require(active.endswith(prox.END),"Missing chain terminator.")

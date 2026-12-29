@@ -3,7 +3,6 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from bank import Bank, PRE
-from sections import REPAIR
 from studio_ui import BG, PANEL, SOFT, INK, MINT, AMBER, FONT, label, button, tree
 
 
@@ -222,7 +221,7 @@ class Panel:
     def __init__(self,editor):
         self.e=editor
         self.win=dialog(editor,"Panel names",990)
-        label(self.win,"Expected labels from the firmware. Full amps and preamps are separate. Preset titles stay unchanged.",
+        label(self.win,"Full amps and preamps have separate names. The preset title stays unchanged.",
               SOFT,10,wraplength=710,justify="left").pack(fill="x",pady=(0,8))
         bar=tk.Frame(self.win,bg=BG)
         bar.pack(fill="x",pady=(0,8))
@@ -231,6 +230,25 @@ class Panel:
             b.pack(side="left",padx=(0,5))
         self.fix=button(bar,"Use matched amp names",self.repair)
         self.fix.pack(side="right")
+        self.font = None
+        if editor.bank.device=="HD Pro X":
+            from pro_lcd import font_and_directory
+            try:
+                self.font,_ = font_and_directory(editor.bank.stream)
+            except ValueError:
+                pass
+        self.display = tk.Frame(self.win,bg=BG)
+        self.screens = []
+        if self.font:
+            for i,title in enumerate(("Full amp","Preamp")):
+                box=tk.Frame(self.display,bg=BG)
+                box.pack(side="left",fill="x",expand=True,padx=4)
+                name=label(box,title,SOFT,10,True)
+                name.pack(fill="x",pady=(0,4))
+                screen=tk.Canvas(box,height=45,width=320,bg="#b6d5ae",highlightthickness=0)
+                screen.pack(fill="x")
+                screen.bind("<Configure>",self.draw_lcd)
+                self.screens.append((name,screen))
         self.note=label(self.win,"",SOFT,10,wraplength=720,justify="left")
         self.note.pack(side="bottom",fill="x",pady=(9,0))
         self.box=tk.Frame(self.win,bg=PANEL)
@@ -245,7 +263,12 @@ class Panel:
         bank=self.e.bank
         plan=self.e.plan
         self.repairs={}
+        self.display.pack_forget()
         if tab==0:
+            from pro_lcd import corrections
+            self.repairs=corrections(bank,plan)
+            if self.font:
+                self.display.pack(fill="x",before=self.box,pady=(0,10))
             self.list=tree(self.box,("Full","Full amp name","Pre","Preamp name","Suggested correction"),(48,181,48,191,180))
             seen=set()
             for k in bank.targets:
@@ -266,12 +289,15 @@ class Panel:
                     number=f"{bank.numbers[key]:02}"
                     values+=[number,name]
                     changed |= name!=key
-                    if key not in plan and not bank.targets[key].shared:
-                        match=bank.matched_name(key)
-                        if match and match!=name:
-                            self.repairs[key]=REPAIR+key
-                            suggestions.append(number+" "+match)
-                self.list.insert("","end",values=values+["  /  ".join(suggestions)],tags=("edited",) if changed else ())
+                    if key in self.repairs:
+                        suggestions.append(number+" "+bank.label(self.repairs[key]))
+                row=self.list.insert("","end",values=values+["  /  ".join(suggestions)],tags=("edited",) if changed else ())
+                if self.e.slot==base:
+                    self.list.selection_set(row)
+                    self.list.see(row)
+            if self.font:
+                self.list.bind("<<TreeviewSelect>>",self.draw_lcd)
+                self.draw_lcd()
             text=(f"{len(self.repairs)} labels differ from identified models. Review the suggestions before applying them. Undo restores the previous labels."
                   if self.repairs else "No name corrections found for identified models. Unknown data keeps its own label. Gold rows differ from the factory names.")
         else:
@@ -284,6 +310,34 @@ class Panel:
             text=bank.section_error or "The panel name follows the selected record. Hardware display and audio are untested."
         self.note.config(text=text)
         self.fix.config(state="normal" if self.repairs else "disabled")
+
+    def draw_lcd(self,event=None):
+        from pro_lcd import columns
+        if not self.display.winfo_manager() or not self.list.selection():
+            return
+        row=self.list.selection()[0]
+        for i,(title,screen) in enumerate(self.screens):
+            slot=self.list.set(row,2*i)
+            name=self.list.set(row,2*i+1)
+            head="Full amp" if not i else "Preamp"
+            screen.delete("all")
+            try:
+                pixels=columns(self.font,name) if slot else b""
+            except ValueError:
+                pixels=b""
+            caption=f"Amp Edit   /   {head}   {slot}    ·    {len(pixels)} px"
+            if not pixels:
+                caption=head+("   ·   No preview" if slot else "   ·   No paired slot")
+            title.config(text=caption)
+            scale=max(1,min(4,screen.winfo_width()//128))
+            start=(screen.winfo_width()-128*scale)//2+max(0,min(8,128-len(pixels)))*scale
+            top=(45-5*scale)//2
+            for x,col in enumerate(pixels[:128]):
+                for y in range(8):
+                    if col&(128>>y):
+                        left=start+x*scale
+                        up=top+y*scale
+                        screen.create_rectangle(left,up,left+scale,up+scale,fill="#132b29",outline="")
 
     def repair(self):
         if self.repairs:

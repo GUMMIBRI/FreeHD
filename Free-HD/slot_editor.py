@@ -771,6 +771,12 @@ class Editor:
             elif self.suffix and "more bytes" in problem:
                 if key=="MississippiCriminal" and self.bank.is_stock:
                     problem="Too large alone. Select Both and slot 13 to fit this model."
+            if not problem and not trial.preamp:
+                from prox import prepare
+                _,locations,adjusted = prepare(self.bank,target,self.bank.targets[target],trial)
+                method = "Full-length route" if locations else "Native route"
+                self.capacity.config(text=f"{method}   •   6 controls   •   {adjusted.size:,} bytes   •   Experimental",fg=AMBER)
+                return
             if isinstance(src,Vetta) and not problem:
                 self.capacity.config(text=("Vetta curves + "+src.template.title+" template. Experimental. Offline only."
                                      if key in VARIANTS else "Vetta catalog match. Uses "+src.template.title+" processing."),fg=AMBER)
@@ -1112,6 +1118,24 @@ class Editor:
         return None
 
     def export(self):
+        if self.bank and self.bank.device=="HD Pro X":
+            from pro_lcd import corrections
+            fixes=corrections(self.bank,self.plan)
+            if fixes:
+                examples="\n".join(f"{self.bank.numbers[k]:02}   {self.bank.label(k)} → {self.bank.label(v)}"
+                                    for k,v in list(fixes.items())[:5])
+                decision=messagebox.askyesnocancel("Review amp names",
+                    f"{len(fixes)} existing labels differ from recognized model data. Update them before export?\n\n"
+                    +examples+"\n\nYes updates the draft. No keeps the labels. Cancel returns to the editor.",
+                    parent=self.root,default="cancel")
+                if decision is None:
+                    return
+                if decision:
+                    from model_tools import apply
+                    try:
+                        apply(self,fixes)
+                    except (ValueError,OSError) as exc:
+                        return messagebox.showerror("Review amp names",str(exc),parent=self.root)
         name = filedialog.asksaveasfilename(parent=self.root, title=f"Export {self.device} — {getattr(self.bank,'display_name',self.bank.source.name)}",
                         initialfile=MODELS[self.device][0]+"-custom.phf.offline",
                         defaultextension=".phf.offline", filetypes=[("Offline preview","*.phf.offline"),("PHF file","*.phf")],
@@ -1127,7 +1151,10 @@ class Editor:
                 if path.resolve()==self.bank.source.resolve():
                     self.open_firmware(path)
                 moved=len(report.get("relocated_bytes_left",{}))
-                if moved:
+                checks=report.get("internal_checks")
+                if checks and checks["status"]!="passed":
+                    self.notify("Saved offline. "+checks["message"],AMBER)
+                elif moved:
                     self.notify(f"Verified offline. {len(report['changes'])} edits, {moved} records moved. Do not flash.",AMBER)
                 else:
                     self.notify(f"Exported {Path(name).name}   •   {len(report['changes'])} edits verified. Offline only.", MINT)

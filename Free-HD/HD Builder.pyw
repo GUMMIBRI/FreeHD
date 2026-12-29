@@ -226,6 +226,10 @@ if __name__=="__main__":
         verified=review(editor.bank,{})
         assert len(verified.rows)==91 and verified.presets==512 and verified.unresolved==0
         editor.check_firmware().destroy()
+        panel=editor.show_panel()
+        if rig.device=="HD Pro X":
+            assert panel.font and len(panel.screens)==2
+        panel.win.destroy()
         popup=editor.show_blocks()
         popup.mode(1)
         assert len(popup.dest.get_children())==21
