@@ -3,7 +3,7 @@ import struct
 from pathlib import Path
 from collections import Counter
 
-from bank import Bank, PRE
+from bank import pair_name, Bank, PRE
 from local_save import write_files
 from firmware import word, require, PRODUCT
 from label_ids import OTHER_KEYS
@@ -149,9 +149,9 @@ class Rig:
             return None
         if self.preamp(code)==pre:
             return code
-        base=self.names[code].removesuffix(PRE).casefold()
+        base=pair_name(self.names[code],self.preamp(code)).casefold()
         candidates=[e.code for e in self.amp_choices(pre)
-                    if e.name.removesuffix(PRE).casefold()==base]
+                    if pair_name(e.name,pre).casefold()==base]
         if len(candidates)==1:
             return candidates[0]
         # Duplicated display names can refer to different data. Let the user choose.

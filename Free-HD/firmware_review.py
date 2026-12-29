@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from bank import PRE
+from bank import pair_name, PRE
 from amp_browser import identity
 from firmware import require, word
 from patch_book import EMPTY
@@ -63,7 +63,7 @@ def review(bank, plan):
     copies = defaultdict(list)
     for number, code, name, slot in result.inventory:
         if slot:
-            pairs[name.removesuffix(PRE).casefold(),slot.endswith(PRE)].append(number)
+            pairs[pair_name(name,slot.endswith(PRE)).casefold(),slot.endswith(PRE)].append(number)
             copies[identity(result,slot),slot.endswith(PRE)].append(number)
     rows = []
     for number, code, name, slot in result.inventory:
@@ -74,7 +74,7 @@ def review(bank, plan):
         elif not slot:
             status = "Unknown ID"
         else:
-            partners = tuple(pairs[name.removesuffix(PRE).casefold(),not slot.endswith(PRE)])
+            partners = tuple(pairs[pair_name(name,slot.endswith(PRE)).casefold(),not slot.endswith(PRE)])
             match = result.matched_name(slot)
             status = "Unknown data" if not match else "Match" if match == name else "Name differs"
             try:

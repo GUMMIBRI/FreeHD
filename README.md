@@ -10,15 +10,25 @@ Windows editors for POD HD Pro X, POD HD500X, DT25 and DT50. The Live Editor and
 
 | Download for Windows x64 | Start here if you want to… |
 | --- | --- |
-| [**Free HD**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.5/Free-HD.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
-| [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.5/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
-| [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.5/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
+| [**Free HD**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/Free-HD.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
+| [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
+| [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
 
-[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.5) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.5/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
+[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.10) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
 
 **Experimental preview.** You supply your own files. No firmware, model payloads, third-party editors or personal presets are included. These unsigned apps run without installing Python. Hardware acceptance, on-device labels and audio have not been verified for this release. Keep your originals. Do not flash experimental exports.
 
-## New in Preview 5
+## New in Preview 10
+
+Open **Tone Workshop** to browse amps, preamps, cabs and effects from your files. Identical copies share one entry. **Details** shows which devices supplied each version. Click a column to sort by name, size or device family.
+
+1. Open your target firmware in **CFW Builder** and add your source files.
+2. In **Tone Workshop**, check **Hide unsupported** and choose **Fits target** to find candidates for your draft.
+3. Choose a copy and a slot, then select **Replace in draft**. Use **Check firmware** before saving a separate copy. Keep your existing Library folder when updating.
+
+**Experimental** conversions can sound different or distort, especially preamps. **Catalog only** means the editor has a name without usable model data. The local audio measurement prototype is excluded from this release. [Workshop guide](Free-HD/README.md)
+
+## Pro X editing
 
 - **HD Pro X 2.62 imports** use six controls and fit the processing chain to the destination. The editor uses a matching native route for HD147 Insane, Chunk Chunk and Line 6 Recto. It accounts for the extra space other conversions need.
 - **Try Mississippi Criminal offline.** Open your Pro X image, select **Full** and slot **19**, then load a supported Firehawk or AMPLIFi TT file under **Vetta / TMF**. Select Mississippi Criminal and replace the amp. Check the draft before exporting a new file.

@@ -516,6 +516,12 @@ class Studio:
                 pass
         self.live.dt_btn=button(header,dt_title,lambda:dt_view.show(self.live))
         self.live.dt_btn.pack(side="left",padx=6)
+        self.library_btn=button(header,"Tone Workshop",self.show_library)
+        self.library_btn.pack(side="left",padx=4)
+        helper=APP/"Free HD Tone Match.lnk"
+        if helper.is_file():
+            self.match_btn=button(header,"Tone Match",lambda:os.startfile(str(helper)))
+            self.match_btn.pack(side="left",padx=4)
         self.tab(0)
         root.protocol("WM_DELETE_WINDOW",self.close)
         for event,fn in [("<Control-s>",lambda:self.live.save() if not self.active else builder.save() if builder.bank else None),
@@ -545,6 +551,10 @@ class Studio:
             if path:
                 self.live.open_profile(path)
 
+    def show_library(self):
+        self.tab(1)
+        self.editor.show_library()
+
     def tab(self,index):
         self.active=index
         self.live.frame.pack_forget()
@@ -553,7 +563,7 @@ class Studio:
             if f is not None:
                 f.pack_forget()
         (self.live.frame if not index else e.start_page or e.workspace).pack(fill="both",expand=True)
-        self.root.title("Free HD 0.4.0 Preview 5   /   "+("CFW Builder" if index else "Live Editor"))
+        self.root.title("Free HD 0.4.0 Preview 10   /   "+("CFW Builder" if index else "Live Editor"))
         for j,b in enumerate(self.tabs):
             b.config(bg=MINT if j==index else EDGE)
         self.mode.config(text="Builder to Live" if index else "Live to Builder")

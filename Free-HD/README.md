@@ -4,6 +4,19 @@ Run **Free-HD.exe** from the Windows download. Live Editor opens first. Choose *
 
 **Free HD does not unlock HD Model Packs.** Free HD can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
 
+## Tone Workshop · Preview 10
+
+Choose **Tone Workshop** in the top bar. You can browse the whole library before opening a target. Search by name or choose **Amps**, **Preamps**, **Effects** or **Cabs**. Click any column heading to sort. Click it again to reverse the order. Size sorts by bytes, using the smaller end of a range first. Unknown sizes stay at the bottom.
+
+Each model has one row per type. **Devices** lists the families that supplied data. A **+** count means more families are listed in **Details**. Double-click a model or choose **Details** to see distinct copies, including cabinet and mic options. Identical model data from multiple devices shares one entry. Same-sized copies with different contents stay separate. Choose **Select copy** to use a particular one.
+
+- **+ Add files** adds supported HD, Firehawk, AMPLIFi TT, Vetta, DT and PODxt images to the local collection. Import a supported TMF before the Vetta files. DT sources preserve all 30 Normal and 30 Low Volume records. PODxt 3.01 images are archived only.
+- **Scan installed** indexes local POD Farm and GearBox resources and reads PODxt, Bass PODxt and HD147 model lists from a supported Line 6 Edit installation.
+- **Native HD** uses a local HD record. **HD match** uses a corresponding HD model from your stock source. **Experimental** identifies a Pro X conversion that still needs hardware testing. **Saved data** means a record is available for study without a working HD conversion.
+- Gray **Catalog only** rows have names without model data in the selected sources. Gray **Read only** rows have an HD record that cannot be assigned independently. You can inspect either in **Details**. Name-only sources do not count as copies. If another source supplies a usable copy, the combined row stays active. Check **Hide unsupported** to see only HD donors and experimental conversions. This setting lasts for the current editor session. Choose **Fits target** to require an available slot in the current draft. Choosing a catalog, read-only or saved-data filter clears the checkbox.
+- Open a target in CFW Builder and choose **Fits target** under **All formats**. Pick a copy and a destination, then **Replace in draft**. Each action edits one slot. Use **Undo** or **Check firmware** before exporting. Identical slot copies are excluded. Exports still have to pass the full checks.
+- Mark a copy **Liked**, **Played**, **Silent** or **Cut out**. Results stay in your local Library. **Export CSV** keeps detailed source records and identifiers for the filtered list. Keep the Library folder when updating. Browsing and editing drafts leave the device untouched.
+
 ## Live Editor
 
 Follow the signal from **IN** through **SPLIT**, the two amp and cab paths, and **MIX** to **OUT**. A plus sign marks an empty slot. Click it and choose an effect. All available amp knobs appear in a single row.

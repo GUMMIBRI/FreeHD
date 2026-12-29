@@ -68,6 +68,19 @@ class Pairs(unittest.TestCase):
         r.add_source(self.lib)
         r.assemble({FULL+PRE:r.reference(self.lib,"Line6SpinalPuppet Pre")})
 
+    def test_literal_pre_in_full_model_name(self):
+        full="Solo 100 Ovrdrive"
+        ref=self.b.reference(self.lib,"BritJMPre")
+        self.verify(self.b,{full:ref,full+PRE:ref+PRE})
+        rig=Rig(self.pathout)
+        amp=rig.bank.targets[full].code
+        pre=rig.bank.targets[full+PRE].code
+        rig.replace(0,amp)
+        self.assertEqual(rig.name(0),"Brit JM Pre")
+        self.assertEqual(rig.counterpart(0,True),pre)
+        rig.replace(0,pre)
+        self.assertEqual(rig.counterpart(0,False),amp)
+
     def test_pre_only_and_rejections(self):
         b=self.b
         self.assertIn("640",b.issue(FULL+PRE,self.ref+PRE))

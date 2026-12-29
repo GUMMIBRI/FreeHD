@@ -33,6 +33,11 @@ SOURCES = {
 }
 
 
+def pair_name(label,preamp):
+    """A full model name can itself end in Pre, as in Brit JM Pre."""
+    return label.removesuffix(PRE) if preamp else label
+
+
 def discover(folders=None):
     """Prefer stock for startup, then use the first readable custom HD image."""
     if folders is None:

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import re
 
-from bank import Bank, PRE, PACK_FAMILY
+from bank import pair_name, Bank, PRE, PACK_FAMILY
 from firehawk_hd import END
 from tmf_names import NATIVE
 from vetta import Vetta
@@ -107,7 +107,7 @@ def collect(editor,origin):
             if key.endswith(PRE) != bool(suffix):
                 continue
             number = origin.numbers[key]
-            name = entry.name.removesuffix(PRE)
+            name = pair_name(entry.name,key.endswith(PRE))
             label = entry.name
             if key in PACK_FAMILY:
                 label += "   ·   HD "+PACK_FAMILY[key]

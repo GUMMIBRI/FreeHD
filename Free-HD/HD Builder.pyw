@@ -226,6 +226,14 @@ if __name__=="__main__":
         verified=review(editor.bank,{})
         assert len(verified.rows)==91 and verified.presets==512 and verified.unresolved==0
         editor.check_firmware().destroy()
+        library=editor.show_library()
+        library.choose("Cab")
+        assert len(library.rows)>=21
+        library.choose("Effect")
+        library.query.set("Screamer")
+        root.update()
+        assert library.item.name=="Screamer" and library.options
+        library.win.destroy()
         panel=editor.show_panel()
         if rig.device=="HD Pro X":
             assert panel.font and len(panel.screens)==2

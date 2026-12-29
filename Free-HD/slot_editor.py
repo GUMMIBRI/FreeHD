@@ -77,6 +77,13 @@ class Editor:
             return item
         try:
             saved=self.store.snapshot(item)
+            if isinstance(saved,Catalog):
+                from model_archive import Archive
+                archive=Archive(self.store.root)
+                if saved.title=="POD Farm":
+                    archive.installed(item.path)
+                elif saved.library:
+                    archive.companion(saved.library)
             if isinstance(saved,Bank):
                 self.archived.add(saved.digest)
             return saved
@@ -349,7 +356,7 @@ class Editor:
 
     def add_firmware(self,paths=None):
         paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add firmware to your local library",
-                    filetypes=[("Firmware", "*.phf *.offline *.free *.tmf *.syx"), ("All files", "*")])
+                    filetypes=[("Firmware", "*.phf *.offline *.free *.tmf *.syx *.vaf *.xtf"), ("All files", "*")])
         failures = []
         if not paths:
             return
@@ -360,6 +367,14 @@ class Editor:
         for name in sorted(paths,key=lambda n:Path(n).suffix.lower()==".syx"):
             path = Path(name)
             try:
+                if path.suffix.lower() in (".vaf",".xtf"):
+                    if not self.store:
+                        raise ValueError("DT and XT references need a local library.")
+                    from model_archive import Archive
+                    n=Archive(self.store.root).extra(path)
+                    self.notify(f"{n} DT records saved in Tone Workshop." if n else
+                                "XT image archived. Scan installed for Line 6 Edit names.",MINT)
+                    continue
                 if path.suffix.lower()==".syx":
                     companion = next((s.library for s in self.inputs.values() if isinstance(s,Catalog)
                                       and s.library and s.library.title in VERSIONS),None)
@@ -463,6 +478,13 @@ class Editor:
             self.suffix = "" if suffix=="Both" else suffix
         self.query.set("")
         self.refresh()
+
+    def show_library(self):
+        from model_shelf import Shelf
+        try:
+            return Shelf(self)
+        except (ValueError, OSError, KeyError) as exc:
+            return messagebox.showerror("Tone Workshop",str(exc),parent=self.root)
 
     def show_blocks(self,key=None):
         from model_tools import Blocks
@@ -1072,7 +1094,7 @@ class Editor:
             try:
                 def locate(filename):
                     return filedialog.askopenfilename(parent=self.root, title=f"Locate extraction firmware — {filename}",
-                            filetypes=[("Source firmware", "*.phf *.offline *.free *.tmf *.syx"), ("All files", "*")])
+                            filetypes=[("Source firmware", "*.phf *.offline *.free *.tmf *.syx *.vaf *.xtf"), ("All files", "*")])
                 plan = self.bank.load(Path(name), locate)
                 if plan is None:
                     return
