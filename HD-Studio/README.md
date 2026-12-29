@@ -2,6 +2,8 @@
 
 Open **Free HD Studio.exe**. Live Editor opens first. Select **Open firmware** to use the saved names from your POD HD Pro X or HD500X image. The optional local startup-profile.txt names the initial file. It does not identify what is installed on the hardware.
 
+**FreeHD does not unlock HD Model Packs.** Free HD Studio can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
+
 ## Live Editor
 
 Follow the signal from **IN** through **SPLIT**, the two amp and cab paths, and **MIX** to **OUT**. A plus sign marks an empty slot. Click it and choose an effect. All available amp knobs appear in a single row.

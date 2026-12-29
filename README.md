@@ -2,6 +2,8 @@
 
 Windows editors for POD HD Pro X, POD HD500X, DT25 and DT50. Pick the app for the job. Each runs on its own.
 
+**FreeHD does not unlock HD Model Packs.** Free HD Studio can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
+
 | Download for Windows x64 | Start here if you want to… |
 | --- | --- |
 | [**Free HD Studio**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.1/Free-HD-Studio.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
