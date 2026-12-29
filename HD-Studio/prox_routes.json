@@ -1,0 +1,208 @@
+{
+  "routes": {
+    "4161": [
+      329208,
+      468,
+      "65a609dab3d4e9599e05a0a69296f7eb5be817ac47c16995ec6bf88677734b11"
+    ],
+    "4162": [
+      329676,
+      396,
+      "0f11dbea885ce0493101d06778f5a27b211745f408b9efea7f0010e9c6776261"
+    ],
+    "4165": [
+      330984,
+      468,
+      "9e3b0e86e89f9c3d59badae4d4fccb68468ef92c296309e1ac9c4d3fb0a3c192"
+    ],
+    "4191": [
+      343428,
+      384,
+      "cccd53e5a875d00227202a29ec2f20e8d4389b4daa7a3be786b36add368a6f6b"
+    ],
+    "4164": [
+      330492,
+      492,
+      "bfb6d1f89a8613e6bda2660c70064be77b5da6bcc1a1abfbb12354bceebb2547"
+    ],
+    "4157": [
+      327468,
+      408,
+      "81de1cc1f4a83b38a290bf1e44136bef8b7611c7887e05373933b836cdbf48f1"
+    ],
+    "4156": [
+      327048,
+      420,
+      "6efedda55212c835a920704637f38c37395174e7bb25fc5771977001e2fe32f9"
+    ],
+    "4159": [
+      328272,
+      468,
+      "b496722eb830a3d5dd469d98822f25a3f354a21a7085a0bae2b22f328c6abcf3"
+    ],
+    "4160": [
+      328740,
+      468,
+      "61bc7996c3dedcde43a94224b37ebcdd88ff4d3fc0b9b28c3786f0bcf2c6fe40"
+    ],
+    "4153": [
+      325644,
+      444,
+      "f036ff8a10c717e56bd9f4a9971b2bd25c2dfc000509181e415021eca542bcc1"
+    ],
+    "4154": [
+      326088,
+      456,
+      "21d82cd692a2c827ad91e1435f6209b7b5147a97eff1b93fc72210146541b7fc"
+    ],
+    "4192": [
+      343812,
+      456,
+      "f29809a6124a85a76fc67b9433c6b342ea48993c3974510e9e2d64ea4e8ebfa4"
+    ],
+    "4195": [
+      345180,
+      504,
+      "0edb5dbf939a917c911c8c9a23879909da9d13b4e7bf017a5f9010daabc5d897"
+    ],
+    "4173": [
+      334944,
+      408,
+      "28e1d13c6dfe79c16b72d9e1b2e2cd3803f46151aa9e0b387f6ab5b631670f74"
+    ],
+    "4172": [
+      334512,
+      432,
+      "8cde94a4ef5f494cdec746eba2dc5cff46aaee84b646cf9e340b9b4898705e9a"
+    ],
+    "4177": [
+      336708,
+      492,
+      "ea640c96eff2f2c5e157391cb86e763831e2127913bd896da7b1eb2f02f36ce4"
+    ],
+    "4176": [
+      336156,
+      552,
+      "a07bb2a5f50a32f29d53cc8e13afa3de188acb4fec3f34088d0f518ce42663a4"
+    ],
+    "4184": [
+      340224,
+      444,
+      "8b26016b50ad7146bfe7d6c3938322c5e039a27a65c18fd2ab448b5c446e0e64"
+    ],
+    "4183": [
+      339780,
+      444,
+      "8b26016b50ad7146bfe7d6c3938322c5e039a27a65c18fd2ab448b5c446e0e64"
+    ],
+    "4171": [
+      333996,
+      516,
+      "2c20647ee6661f77ec4a6c3433bfad4b228e286eb792992396bfe80ce3b672df"
+    ],
+    "4152": [
+      325128,
+      516,
+      "452880ede41e4cd3af4bc2696b6cfb81a1de16fb281e57ca2c5d5059d239a324"
+    ],
+    "4180": [
+      338304,
+      528,
+      "dbd31ff618bbf3f2de4be9a5c9ded1da49549c99f7efb49e97f085340cf06f5c"
+    ],
+    "4155": [
+      326544,
+      504,
+      "1bd414c5e85ffd2c399f74ece44965be9a29e77f392e122e7de22a4e973d4c03"
+    ],
+    "4168": [
+      332496,
+      504,
+      "5319177d8af21ca1b19abc4a8d9e742a35afb24d328818b34cf9afc7024dd2d5"
+    ],
+    "4188": [
+      341772,
+      552,
+      "80ab2f72fcea66f1ed832cead5a9bb8669c617e88465b3165da393634d426159"
+    ],
+    "4189": [
+      342324,
+      552,
+      "0a03c75a2b99dcae16d49a4ad27df94a062b538a1a575e46ee03d57dfbbb0998"
+    ],
+    "4190": [
+      342876,
+      552,
+      "dc5ba942c236e0caadb642a0104409d3142fcd2d09c7fcfb8f4db5d0cb6a517d"
+    ],
+    "4166": [
+      331452,
+      492,
+      "312471555fa15bcf3b1a271cbb04077231a87d9bbe34326a3ab8f41f935a840b"
+    ],
+    "4167": [
+      331944,
+      552,
+      "ecfa1805af1e168986b5d7501547f7fb59db36794b1a16b25567bdfcbad9a0f5"
+    ],
+    "4148": [
+      322716,
+      468,
+      "63aaa0613f1be7745eb9e53f6a1dd01a05ffcf12e60d2bdf1e07701d3f85d14b"
+    ]
+  },
+  "trials": {
+    "MississippiCriminal": [
+      "1b175fa8927e349b32561c9f92e6725a97d9b8611c5c42973bd3f56c2164e303",
+      216
+    ],
+    "AngelPBall": [
+      "2194a920e991cee7d8922e6e5b4fdf7b3c0eedecb1ab8edc539870b71a1415cd",
+      216
+    ],
+    "BomberXTC": [
+      "a98333942a2b49c8e94f3e203203f1dc5044767432abedbabeef18086f3b7bd7",
+      216
+    ],
+    "BritGainJ900Dist": [
+      "09bc54a1d903b61c9fcf808eaac31a9abaaba3f892df5b728cfd8ac228181cfb",
+      204
+    ],
+    "BritJMPre": [
+      "227de819314eef430ab129c09735ee26492136663edab08c73b07e4ae8719da7",
+      216
+    ],
+    "BritGainJ2000": [
+      "e5c44c63377e60abfa26896b6c6287a21604146927f4a72056a0ffd0555d3633",
+      216
+    ],
+    "BritGainJ2000_2": [
+      "28d4f7a6371cd714b7ea72fb4a281784840d57b6215f301c743ff382807e2076",
+      216
+    ],
+    "DeityCrunch": [
+      "cb57e633798e418bd51cdbc32ea8f4f5c08292e18bda654436868b0a84ed0a90",
+      168
+    ],
+    "DeityLead": [
+      "ac04b58b04206f2b3ee8c1dd8511eb61ec2c8e1ed924cc463bf9c5adf055cd65",
+      168
+    ],
+    "Line6Lunatic": [
+      "7d98a2974049ce1a5d4090e042525e2040effd52db5865e61cf4039d7e701373",
+      216
+    ],
+    "CaliDiamondPlate": [
+      "8fb5ace34634671004c2d32490ee6a6d06144bd8304c23b69cb8dd1f375bee27",
+      216
+    ],
+    "Line6ChnkChnk": [
+      "8569f95c1e6a03b63cb1747174a304624679153fd89e0d5fec436a3258df358e",
+      216
+    ],
+    "Line6SpinalPuppet": [
+      "aea3468dd46a2f432813db11319bac543c549b2ef840790216d807f6af365e8a",
+      216
+    ]
+  }
+}

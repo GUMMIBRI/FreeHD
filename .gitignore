@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+Library/
+*.exe
+*.phf*
+*.vaf*
+*.tmf*
+*.offline
+*.px[bes]
+*.5x[bes]
+*.models.json
+startup-profile.txt

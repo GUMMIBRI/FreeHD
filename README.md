@@ -1,0 +1,52 @@
+# FreeHD
+
+Windows editors for POD HD Pro X, POD HD500X, DT25 and DT50. Pick the app for the job. Each runs on its own.
+
+| Download for Windows x64 | Start here if you want to… |
+| --- | --- |
+| [**Free HD Studio**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.1/Free-HD-Studio.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
+| [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.1/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
+| [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.1/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
+
+[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.1) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.1/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
+
+**Experimental preview.** You supply your own files. No firmware, model payloads, third-party editors or personal presets are included. These unsigned apps run without installing Python. Hardware acceptance, on-device labels and audio have not been verified for this release. Keep your originals. Do not flash experimental exports.
+
+## HD Studio · Live Editor
+
+Follow the signal from input to output through two amp paths. Drag an effect to a path, or choose **+ FX Loop** to place a send and return. **Remove** puts a pedal or cabinet into the session tray. Select the destination slot, even in another preset, and choose the item from the tray. Use **Save preset** or **Save setlist** to keep the result.
+
+![Free HD Studio showing the signal chain, amp controls and setlist](screenshots/hd-live.png)
+
+## HD Studio · CFW Builder
+
+Open a target file on the **CFW Builder** tab. Pick one of the 91 full amp or preamp slots on the left. Choose **+ Import firmware** to bring in another source, then drag a compatible replacement from the right. **Effects & cabs** supports compatible replacements and swaps. **Export firmware** saves a new offline file.
+
+![HD Pro X firmware builder showing target slots and donor models](screenshots/hd-builder.jpg)
+
+## DT Live · Normal and Low Volume
+
+Compare all 30 Normal positions with all 30 Low Volume positions. Names come from your selected file. MIDI reports slot numbers. The screenshot shows one custom setup, so your own model names can differ.
+
+![DT Live comparing both model banks with voice assignments](screenshots/dt-models.png)
+
+## DT Live · Voice controls
+
+Pick a voice in either row to see the amp, EQ, power and reverb controls. Confirm your selection before sending changes. A remembered profile can display names even while disconnected.
+
+![DT Live with two rows of voices and power, EQ and reverb controls](screenshots/dt-live.png)
+
+## Use the apps together
+
+1. In DT CFW Builder, export a DT bank. Keep the accompanying `.models.json` file with it.
+2. In DT Live, open the matching DT firmware and choose **Models 30 + 30 → Load labels**. The app checks the bank and all 60 model fingerprints before filling unknown labels.
+3. In HD Studio, choose **DT models 30+30 → Open DT file** to view that list alongside a POD project. **Use this list** remembers a local reference. It does not detect or change what is installed on an amp.
+
+HD Studio works with the HD Pro X and HD500X 2.62 layouts. Its grid edits local files. **Live USB** uses your separately installed Line 6 Edit for transfers. DT Studio targets DT25 and DT50 firmware 2.00. DT Live can send real MIDI edits when connected.
+
+## Guides and source
+
+- [HD Studio guide and Windows build](HD-Studio/README.md) · [Firehawk experiments](HD-Studio/FIREHAWK.md) · [Credits](HD-Studio/CREDITS.md)
+- [DT Studio guide and Windows builds](DT-Studio/README.md) · [Third-party notices](DT-Studio/notices)
+
+Independent community project. Line 6 and other product names belong to their respective owners.
