@@ -4,11 +4,11 @@
 
 ## Using CFW Builder
 
-Open the Pro X 2.62 target in CFW Builder. Select a slot and click **Firehawk / TT**. Choose a detected version or browse to a TMF. **Fits only** filters the library for the selected slot. On a stock Pro X, full slot 13 (Class A-30TB) accepts each of the 83 trials individually. **All** shows every slot and edits just the selected row. **Full** or **Preamp** edits one side. **Both** replaces a paired amp and preamp together. If either fails, neither edit is made. One Undo restores both.
+Open the Pro X 2.62 target in CFW Builder. Select a slot and click **Vetta / TMF**. Choose a detected version or browse to a TMF. **Fits only** filters the library for the selected slot. On a stock Pro X, full slot 13 (Class A-30TB) accepts each of the 83 trials individually. **All** shows every slot and edits just the selected row. **Full** or **Preamp** edits one side. **Both** replaces a paired amp and preamp together. If either fails, neither edit is made. One Undo restores both.
 
 ## Paired preamps
 
-* For an original Pro X 2.62 image choose **Both**, slot 13, **Firehawk / TT**, then **Mississippi Criminal**. Review full slot 13 and preamp 63. The full replacement frees enough room for its partner.
+* For an original Pro X 2.62 image choose **Both**, slot 13, **Vetta / TMF**, then **Mississippi Criminal**. Review full slot 13 and preamp 63. The full replacement frees enough room for its partner.
 * For an image already using Mississippi Criminal in full slot 09, select **Preamp** and slot 59 to keep the full side unchanged. Available space depends on previous edits. Both selections are separate records and have independent IDs.
 * Native HD pairs use the corresponding separate full and preamp records. A Firehawk or TT trial uses one serial model in both layouts. The converter does not isolate an analog preamp from a power amp or create a second voicing. The preamp uses its own slot ID and processing chain.
 * Direct TMF preamp placement covers the 29 measured guitar preamp routes in 51–79. A **Repack** moves complete records into known free space and updates the directory. Export rereads the revised names, settings and routes. Other records keep their content. External firmware references, physical displays, preset recall and live audio are unverified.

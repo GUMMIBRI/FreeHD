@@ -2,7 +2,10 @@
 from pathlib import Path
 import json, os, hashlib
 import pre_space
+import factory_restore
 from amp_store import Store
+from amp_browser import ALL, SORTS, collect, unique, genre, model_set
+from vetta import Vetta, VARIANTS, IMAGES
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -25,11 +28,13 @@ class Editor:
         self.saved = {model: {} for model in MODELS}
         self.history = {model: [] for model in MODELS}
         self.banks = {}
+        self.last_export = {}
         self.inputs = {}
         self.store = Store(library_dir) if library_dir else None
         self.view_mode = "All"
         self.extra_refs = {}
         self.archived = set()
+        self.cache_errors = []
         if self.store:
             for obj in self.store.reopen():
                 if isinstance(obj,Bank):
@@ -76,8 +81,60 @@ class Editor:
                 self.archived.add(saved.digest)
             return saved
         except (ValueError,OSError) as exc:
+            self.cache_errors.append(str(exc))
             self.root.after_idle(lambda msg=str(exc):self.notify("Library copy failed. "+msg,AMBER))
             return item
+
+    def remember_target(self, bank):
+        """Keep a self-contained copy for either workspace without switching drafts."""
+        if not self.store:
+            return ""
+        existing = self.store.library.get(bank.digest)
+        if isinstance(existing,Bank) and existing.source.is_file():
+            saved = existing
+            message = "Already in library"
+        else:
+            saved = self.cache(bank)
+            if bank.digest not in self.store.library:
+                return "Library copy failed"
+            message = "Added to library"
+        if bank.source == saved.source:
+            bank.display_name = getattr(saved,"display_name",saved.source.name)
+        self.inputs[bank.digest] = saved
+        self.archived.add(bank.digest)
+        self.paths.setdefault(bank.device,saved.source)
+        for target in self.banks.values():
+            target.add_source(saved)
+        return message
+
+    def saved_targets(self):
+        return sorted((b for b in self.store.library.values() if isinstance(b,Bank)),
+                      key=lambda b:(b.device,getattr(b,"display_name",b.source.name).casefold()))
+
+    def target_menu(self,widget,open_target=None):
+        menu = tk.Menu(self.root,tearoff=False,font=(FONT,10),bg=PANEL,fg=INK,
+                       activebackground=MINT,activeforeground=BG)
+        action = open_target or self.open_firmware
+        builds = tk.Menu(menu,tearoff=False,font=(FONT,10),bg=PANEL,fg=INK,
+                         activebackground=MINT,activeforeground=BG)
+        for b in self.saved_targets():
+            if b.is_stock:
+                menu.add_command(label=b.device+"  /  Stock",command=lambda path=b.source:action(path))
+            else:
+                name = getattr(b,"display_name",b.source.name)
+                builds.add_command(label=f"{b.device}   ·   {name}   ·   {b.digest[:7]}",
+                                   command=lambda path=b.source:action(path))
+        if builds.index("end") is not None:
+            menu.add_cascade(label="Saved builds",menu=builds)
+        if menu.index("end") is not None:
+            menu.add_separator()
+        menu.add_command(label="Open another firmware…",command=action)
+        menu.add_command(label="Open library folder",command=self.folder)
+        try:
+            menu.tk_popup(widget.winfo_rootx(),widget.winfo_rooty()+widget.winfo_height())
+        finally:
+            menu.grab_release()
+            menu.destroy()
 
     def folder(self):
         try:
@@ -111,6 +168,7 @@ class Editor:
     def menu(self):
         menu = tk.Menu(self.root, tearoff=False, font=(FONT,10))
         if self.store:
+            menu.add_command(label="Open saved firmware…",command=lambda:self.target_menu(self.more))
             menu.add_command(label="Open library folder",command=self.folder)
         menu.add_command(label="Open target firmware…",command=self.open_firmware, accelerator="Ctrl+O")
         menu.add_command(label="Open project…",command=self.load)
@@ -154,8 +212,7 @@ class Editor:
         for name,btn in self.devices.items():
             btn.config(state="normal" if name in self.paths or name in self.banks else "disabled")
         if self.bank:
-            if self.store and self.bank.digest not in self.archived:
-                self.inputs[self.bank.digest]=self.cache(self.bank)
+            self.archive_note = self.remember_target(self.bank)
             for item in self.inputs.values():
                 if isinstance(item, Bank):
                     self.bank.add_source(item)
@@ -171,45 +228,77 @@ class Editor:
             self.root.title("Free HD   •   Choose target firmware")
             self.info.config(text="Open target firmware to begin.", fg=AMBER)
             self.location.config(text="")
-        self.list_sources(self.bank)
+        self.genre_filter.set("All genres")
+        self.fit.set(False)
+        self.list_sources(ALL if self.store and self.bank and any(isinstance(i,Catalog) for i in self.inputs.values()) else self.bank)
         self.mode("All")
+        if self.bank and self.archive_note:
+            self.notify(self.archive_note+"   ·   Choose a target slot and a replacement.",MINT)
 
     def list_sources(self, selected):
-        self.source_choices = [self.bank]
-        labels = [f"Target   ·   {getattr(self.bank,'display_name',self.bank.source.name)}" if self.bank else "Open target firmware first"]
-        for source in self.inputs.values():
-            if isinstance(source, Bank):
-                if self.bank and source.digest == self.bank.digest:
-                    continue
-                title = f"{source.device}   •   {getattr(source,'display_name',source.source.name)}   •   {source.digest[:7]}"
-            else:
-                count = sum(bool(key) and key not in NATIVE for _,key in source.choices)
-                title = (f"{source.title}   •   {count} trials   •   {len(source.names)} names" if count
-                         else f"{source.title}   •   {len(source.names)} names   •   Catalog only")
-            if isinstance(source,Catalog) and source.library and source.title!="POD Farm":
-                title=f"{source.title}   /   {count} imports"
-                if source.library.native:
-                    title+=f" + {len(source.library.native)} HD matches"
-            self.source_choices.append(source)
-            labels.append(title)
+        # Keep every snapshot for project reload and the combined view.
+        self.source_choices = [self.bank] if self.bank else []
+        for item in self.inputs.values():
+            if isinstance(item,Bank) and self.bank and item.digest==self.bank.digest:
+                continue
+            self.source_choices.append(item)
+        banks = [item for item in self.source_choices if isinstance(item,Bank)]
+        stock = [item for item in banks if item.is_stock]
+        stock.sort(key=lambda b:b.device!=self.device)
+        hd = stock[:1] or banks[:1]
+        if not self.store and isinstance(selected,Bank):
+            hd = [selected]
+        catalogs = [item for item in self.source_choices if isinstance(item,Catalog)]
+        catalogs.sort(key=lambda item:item is not selected)
+        tmf = [c for c in catalogs if c.title!="POD Farm" and not isinstance(c.library,Vetta)]
+        vetta = [c for c in catalogs if isinstance(c.library,Vetta)]
+        farm = [c for c in catalogs if c.title=="POD Farm"]
+        template = next((c.library for c in tmf if c.library),None)
+        if not template and vetta:
+            template = vetta[0].library.template
+        if template:
+            if self.bank and template.digest not in self.bank.sources:
+                self.bank.add_source(template)
+            from vetta import hd147_catalog
+            vetta.append(hd147_catalog(template,variants_only=bool(vetta)))
+        self.picker_groups = [[ALL],hd,tmf,vetta,farm]
+        labels = [ALL, "HD models", "Firehawk / AMPLIFi", "Vetta / HD147", "POD Farm"]
         self.source_picker["values"] = labels
-        index = next((i for i, s in enumerate(self.source_choices) if s is selected), 0)
+        index = next((i for i,items in enumerate(self.picker_groups)
+                      if any(s is selected for s in items)),0)
+        if selected is self.bank and self.bank:
+            index = 1
+        if isinstance(selected,Catalog) and selected.title=="HD147":
+            index = 3
         self.source_picker.current(index)
-        self.source = self.source_choices[index]
+        self.source = (self.picker_groups[index] or [labels[index]])[0] if self.bank else None
+        self.sort_order.set("Name" if index==0 else "Source order")
         self.source_picker.configure(state="readonly" if self.bank else "disabled")
 
     def pick_source(self, event=None):
         self.drag = None
-        self.source = self.source_choices[self.source_picker.current()]
+        index = self.source_picker.current()
+        items = self.picker_groups[index]
+        self.source = items[0] if items else self.source_picker.get()
+        self.genre_filter.set("All genres")
+        self.fit.set(False)
+        if index==0 and self.sort_order.get()=="Source order":
+            self.sort_order.set("Name")
         self.donors.selection_remove(*self.donors.selection())
         self.query.set("")
-        self.library()
-        if isinstance(self.source,Catalog) and self.source.library:
-            self.notify(f"{self.source.library.title}   /   Pro X Full slots only. HD match uses POD firmware. Offline trials only. Do not flash.", AMBER)
-        elif isinstance(self.source, Catalog):
-            self.notify(f"{self.source.title}   •   {len(self.source.names)} amp names. Catalog only.", AMBER)
-        elif self.source:
-            self.notify("Drag an amp onto a slot or open Effects & cabs.", MINT)
+        if not items:
+            self.notify("Add "+self.source_picker.get()+" to your library to see its models.",AMBER)
+        elif index==0:
+            self.notify("Identical copies are grouped. Genre is a suggested style.",MINT)
+        elif index==1:
+            text = "Factory models" if self.source.is_stock else "Models from the open firmware. Add a stock PHF for factory names."
+            self.notify(text,MINT)
+        elif index==2:
+            self.notify("Shared Firehawk and AMPLIFi models. HD matches use stock POD firmware.",MINT)
+        elif index==3:
+            self.notify("Vetta trials and matching models. HD147 entries use TMF data.",AMBER)
+        else:
+            self.notify("POD Farm names and available settings. Matching amps use TMF processing.",MINT)
 
     def tmf_sources(self):
         found=discover(self.folders)
@@ -228,35 +317,62 @@ class Editor:
         menu=self.tmf_popup=tk.Menu(self.root,tearoff=False,font=(FONT,10),bg=PANEL,fg=INK,
                                      activebackground=MINT,activeforeground=BG)
         paths=self.tmf_sources()
+        vetta = {}
+        roots = (Path.home()/"Downloads"/"Vetta 2.50", Path.home()/"Downloads")
+        for root in roots:
+            for p in root.glob("*.syx"):
+                try:
+                    if p.stat().st_size==872306:
+                        variant=IMAGES.get(hashlib.sha256(p.read_bytes()).hexdigest())
+                        if variant:
+                            vetta.setdefault(variant,p)
+                except OSError:
+                    continue
+        for variant,p in sorted(vetta.items()):
+            menu.add_command(label="Vetta "+variant+" 2.50",command=lambda p=p:self.add_firmware([p]))
         for version,path in paths.items():
             menu.add_command(label=version,command=lambda p=path:self.add_firmware([p]))
-        if paths:
+        if paths or vetta:
             menu.add_separator()
         def browse():
-            files=filedialog.askopenfilenames(parent=self.root,title="Firehawk 1.30 or AMPLIFi TT 2.61",
-                    initialdir=str(Path.home()/"Downloads"),filetypes=[("Line 6 firmware","*.tmf"),("All files","*")])
+            files=filedialog.askopenfilenames(parent=self.root,title="Vetta 2.50, Firehawk 1.30 or AMPLIFi TT 2.61",
+                    initialdir=str(Path.home()/"Downloads"),filetypes=[("Line 6 firmware","*.tmf *.syx"),("All files","*")])
             if files:
                 self.add_firmware(files)
-        if not paths:
+        if not paths and not vetta:
             return browse()
-        menu.add_command(label="Browse for TMF files...",command=browse)
+        menu.add_command(label="Browse for SYX or TMF files...",command=browse)
         try:
             menu.tk_popup(self.tmf_btn.winfo_rootx(),self.tmf_btn.winfo_rooty()+self.tmf_btn.winfo_height())
         finally:
             menu.grab_release()
 
     def add_firmware(self,paths=None):
-        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Choose one or more files to import amps from",
-                    filetypes=[("Firmware", "*.phf *.offline *.free *.tmf"), ("All files", "*")])
+        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add firmware to your local library",
+                    filetypes=[("Firmware", "*.phf *.offline *.free *.tmf *.syx"), ("All files", "*")])
         failures = []
+        if not paths:
+            return
+        self.cache_errors.clear()
+        existing = model_set(self.inputs.values())
+        before = set(self.store.library) if self.store else set()
         selected = None
-        for name in paths:
+        for name in sorted(paths,key=lambda n:Path(n).suffix.lower()==".syx"):
             path = Path(name)
             try:
-                try:
-                    item = Bank(None,path)
-                except ValueError:
-                    item = tmf_catalog(path)
+                if path.suffix.lower()==".syx":
+                    companion = next((s.library for s in self.inputs.values() if isinstance(s,Catalog)
+                                      and s.library and s.library.title in VERSIONS),None)
+                    if companion is None:
+                        candidate = next(iter(self.tmf_sources().values()),None)
+                        if candidate:
+                            companion = Library(candidate,False)
+                    item = Vetta(path,companion).catalog()
+                else:
+                    try:
+                        item = Bank(None,path)
+                    except ValueError:
+                        item = tmf_catalog(path)
                 item=self.cache(item)
                 if isinstance(item,Bank):
                     self.inputs[item.digest] = item
@@ -268,16 +384,36 @@ class Editor:
                         for bank in self.banks.values():
                             bank.add_source(item.library)
                         for path,old in list(self.inputs.items()):
-                            if isinstance(old,Catalog) and old.title=="POD Farm":
+                            if isinstance(old,Catalog) and old.title=="POD Farm" and not isinstance(item.library,Vetta):
                                 self.inputs[path] = paired(old,item.library)
                 selected = item
             except (ValueError, OSError) as exc:
                 failures.append(f"{path.name} — {exc}")
+        added = len(set(self.store.library)-before) if self.store else 0
+        receipt = (f"Added {added} to library" if added else "Already in library") if self.store else "Imported"
+        fresh = len(model_set(self.inputs.values())-existing)
+        if self.store and selected and not fresh:
+            receipt = "Already covered   ·   0 new models"
+        if self.cache_errors:
+            receipt = "Some copies failed"
+            failures.extend(self.cache_errors)
         if selected and not self.bank:
-            self.notify("Imported. Open your target firmware to choose a slot.",MINT)
+            if self.start_page is not None and hasattr(self,"library_status"):
+                self.library_status.config(text=receipt+"   ·   Open a target to choose a slot.")
+            self.notify(receipt+"   ·   Open a target to choose a slot.",MINT)
+        elif selected and self.store and not fresh:
+            # Refresh source availability without moving the user's working selection.
+            order = self.sort_order.get()
+            current = self.source
+            if isinstance(current,Catalog):
+                current = self.inputs.get(current.path,current)
+            self.list_sources(current)
+            self.sort_order.set(order)
+            self.notify(receipt,MINT)
         elif selected:
-            self.list_sources(selected)
+            self.list_sources(ALL if len(paths)>1 and isinstance(selected,Catalog) else selected)
             self.pick_source()
+            self.notify(receipt+"   ·   "+self.status.cget("text"),MINT)
         if failures:
             self.inspect(failures, "Could not read these sources")
 
@@ -334,6 +470,11 @@ class Editor:
             return Blocks(self,key)
         if self.bank:
             messagebox.showinfo("Effects & cabs",self.bank.section_error,parent=self.root)
+
+    def check_firmware(self):
+        from firmware_review import show
+        if self.bank:
+            return show(self)
 
     def show_panel(self):
         from model_tools import Panel
@@ -410,6 +551,11 @@ class Editor:
         _,shifts=pre_space.layout(self.bank,self.plan) if self.bank and self.plan else ({},{})
         moved=f"   •   Repack moves {len(shifts)} records" if shifts else ""
         self.notify(f"{count} change{'s' if count != 1 else ''}{dirty}{moved}   •   Offline only. Do not flash.")
+        if self.bank:
+            for key,restore in factory_restore.for_plan(self.bank,self.plan).items():
+                if restore.aliases:
+                    linked = ", ".join(str(self.bank.numbers[k]) for k in restore.aliases)
+                    self.notify(f"Stock {self.bank.label(self.plan[key])}   ·   Slot {linked} retains its settings via a relocated chain. Offline trial.",AMBER)
         self.library()
 
     def on_slot(self, event=None):
@@ -462,93 +608,79 @@ class Editor:
     def library(self):
         old = self.donors.selection()
         self.donors.delete(*self.donors.get_children())
-        catalog = isinstance(self.source, Catalog)
-        query = self.query.get().casefold().strip()
+        self.donor_rows = {}
         self.trial_keys = {}
         self.names_btn.pack_forget()
-        tmf=catalog and self.source.library and self.source.title!="POD Farm"
-        if catalog and not tmf:
-            self.fit_btn.pack_forget()
-            if self.source.library:
-                self.names_btn.pack(side="right",before=self.source_picker)
-        elif not self.fit_btn.winfo_manager():
-            self.fit_btn.pack(side="right",before=self.source_picker)
+        self.fit_btn.pack_forget()
+        if not self.bank or not self.source:
+            self.source_count.config(text="")
+            self.preview_amp()
+            return
+        combined = self.source == ALL
+        catalog = isinstance(self.source,Catalog)
+        if combined or (catalog and self.source.title=="POD Farm"):
+            self.names_btn.pack(side="right",before=self.source_picker)
+        self.fit_btn.pack(side="right",before=self.source_picker)
+        query = self.query.get().casefold().strip()
+        target = self.slot+self.suffix
+        sources = self.source_choices if combined else self.picker_groups[self.source_picker.current()]
+        rows = [r for source in sources for r in collect(self,source)]
+        if combined:
+            rows = list(unique(rows,self.device,query))
+        elif len(sources)>1:
+            # A family view preserves the catalog identities including aliases.
+            # Another copy of that family must never add or drop a named entry.
+            rows = list({(r.key,r.name):r for r in reversed(rows)}.values())[::-1]
+        if combined and not self.all_names.get() and not query:
+            rows = [r for r in rows if r.key is not None]
+        total = len(rows)
+        order = self.sort_order.get()
+        style = self.genre_filter.get()
+        technical = self.technical.get()
+        columns = ["Amp name"]
+        if order=="Genre":
+            columns.append("Genre")
+        if technical or order in SORTS[3:]:
+            columns.append("Bytes")
+        if technical and order!="Genre":
+            columns.append("DSP")
+        self.donors.configure(displaycolumns=(*columns,"Fit"))
+        rows.sort(key=lambda r:r.sort_key(order))
         current = None
-        if catalog and self.bank:
-            hd=self.hd_source() if tmf else None
-            choices = self.source.choices or [(name,None) for name in self.source.names]
-            for i,(name,key) in enumerate(choices):
-                aliases={"DeitySon":"herbert","Line6ModernHiGain":"x88r soldano","MississippiCriminal":"5150 ii",
-                         "BomberXTC":"ecstasy","AngelPBall":"powerball","DeityLead":"vh4","DeityCrunch":"vh4"}
-                if query not in (name+" "+(key or "")+" "+aliases.get(key,"")).casefold() or (self.source.library and not key and not self.all_names.get() and not query):
-                    continue
-                iid = f"catalog-{i}"
-                size,status = "—","Name only"
-                tags = ("alt",) if i%2 else ()
-                reason=""
-                if key in NATIVE:
-                    self.trial_keys[iid]=key
-                    nk=NATIVE[key]+self.suffix
-                    if not hd or nk not in hd.targets:
-                        reason="Import a stock POD image."
-                        status="Need HD file"
-                    else:
-                        size=f"{hd.entries[nk].size:,}"
-                        reason=self.problem(self.slot+self.suffix,self.bank.reference(hd,nk))
-                        status="HD match" if not reason else "HD / size"
-                elif key:
-                    self.trial_keys[iid] = key
-                    size = f"{self.source.library.entries[key].size:,}"
-                    ref = self.bank.reference(self.source.library,key+self.suffix)
-                    reason = self.problem(self.slot+self.suffix,ref)
-                    dest=self.slot+PRE
-                    moves=(not reason and (self.suffix or self.view_mode=="Both") and dest in self.bank.targets
-                           and self.source.library.entries[key].size>self.bank.targets[dest].capacity)
-                    status = ("Pro X only" if self.device!="HD Pro X" else "Repack" if moves
-                              else "Other slot" if reason else "Grid trial" if self.source.library.entries[key].grids else "Trial")
-                    tags += ("edited",)
-                else:
-                    tags += ("blocked",)
-                if tmf and self.fit.get() and reason and not query:
-                    continue
-                self.donors.insert("", "end", iid=iid, values=(name,size,"—",status),tags=tags)
-        elif self.bank and self.source and self.slots.selection() and self.slot+self.suffix in self.bank.targets:
-            target = self.slot + self.suffix
-            current = self.bank.resolve(self.plan[target])[1].removesuffix(PRE) if target in self.plan else self.slot
-            for source,entry in self.source.entries.items():
-                if source.endswith(PRE) != bool(self.suffix):
-                    continue
-                name = source.removesuffix(PRE)
-                number = self.source.numbers[source]
-                family = PACK_FAMILY.get(source,"")
-                display = entry.name
-                if family:
-                    display += f"   ·   HD {family}"
-                if self.technical.get():
-                    display += f"   ·   {number:02}"
-                if query not in f"{display} {source} {number:02}".casefold():
-                    continue
-                excess = entry.size - self.bank.targets[target].capacity
-                ref = self.bank.reference(self.source, source)
-                problem = self.problem(target, ref)
-                if self.fit.get() and problem and not query:
-                    continue
-                cost = (f"{self.source.costs[source]:.1f}" if self.device == "HD500X"
-                        and source in self.source.costs else "—")
-                fit = ("Current" if self.plan.get(target,target)==ref else
-                       f"+{excess:,} B" if excess > 0 else "Other slot" if problem else "Fits")
-                tags = ("alt",) if number%2==0 else ()
-                self.donors.insert("", "end", iid=name, values=(display, f"{entry.size:,}", cost, fit),
-                                   tags=tags + (("blocked",) if problem else ()))
-        rows = self.donors.get_children()
-        if isinstance(self.source,Bank):
-            kind = "preamp" if self.suffix else "full"
-            total = sum(k.endswith(PRE) == bool(self.suffix) for k in self.source.entries)
-            self.source_count.config(text=f"{len(rows)}/{total} {kind}  ·  {len(self.source.inventory)} total")
-        else:
-            self.source_count.config(text=f"{len(rows)}/{len(self.source.names)} shown" if catalog else "")
-        if rows:
-            choice = old[0] if old and old[0] in rows else (current if current in rows else rows[0])
+        for i,r in enumerate(rows):
+            category = genre(r.name)
+            if query not in (r.search+" "+category).casefold():
+                continue
+            if style!="All genres" and category!=style:
+                continue
+            if self.fit.get() and r.issue:
+                continue
+            if r.key is None and (combined or r.origin.library) and not self.all_names.get() and not query:
+                continue
+            if combined:
+                iid = "all-"+hashlib.sha256(repr(r.token or r.name).encode()).hexdigest()
+            elif catalog:
+                iid = "catalog-"+(r.key or r.name)
+                if iid in self.donor_rows:
+                    iid += "-"+str(i)
+            else:
+                iid = r.key
+            if isinstance(r.origin,Catalog) and r.key:
+                self.trial_keys[iid] = r.key
+            if not catalog and self.plan.get(target,target)==r.ref:
+                current = iid
+            tags = ("alt",) if len(self.donor_rows)%2 else ()
+            if not r.ref or (r.issue and isinstance(r.origin,Bank)):
+                tags += ("blocked",)
+            elif isinstance(r.origin,Catalog) and r.key not in NATIVE:
+                tags += ("edited",)
+            self.donor_rows[iid] = r
+            size = f"{r.size:,}" if r.size is not None else chr(8212)
+            self.donors.insert("", "end", iid=iid, values=(r.label,size,r.cost,category,r.status),tags=tags)
+        shown = self.donors.get_children()
+        self.source_count.config(text=f"{len(shown)}/{total} " + ("unique" if combined else "shown"))
+        if shown:
+            choice = old[0] if old and old[0] in shown else (current if current in shown else shown[0])
             self.donors.selection_set(choice)
             self.donors.focus(choice)
             self.donors.see(choice)
@@ -567,16 +699,26 @@ class Editor:
         both=self.view_mode=="Both"
         if both and target in self.bank.targets and target+PRE in self.bank.targets:
             self.selection_label.config(text=f"Full {self.bank.numbers[target]:02} + Preamp {self.bank.numbers[target+PRE]:02}    /    "+self.bank.label(self.plan.get(target+PRE,target+PRE)))
-        self.revert_btn.config(state="normal" if self.slots.selection() and (target in self.plan or (both and target+PRE in self.plan)) else "disabled")
+        draft = target in self.plan or (both and target+PRE in self.plan)
+        can_restore = bool(slot and self.bank and target in self.bank.targets and not self.bank.is_stock)
+        self.revert_btn.config(text="Discard edit" if draft else "Restore stock",
+                               command=self.restore if draft else self.restore_stock,
+                               state="normal" if slot and (draft or can_restore) else "disabled")
         self.assign_btn.config(text="Replace both" if both else "Replace preamp" if self.suffix else "Replace amp")
         self.assign_btn.config(state="disabled")
         self.find_btn.pack_forget()
         if not self.assign_btn.winfo_manager():
             self.assign_btn.pack(side="right", before=self.revert_btn)
         self.suggestion = None
-        if isinstance(self.source,Catalog) and selected and selected[0] in self.trial_keys:
+        row = self.donor_rows.get(selected[0]) if selected else None
+        origin = row.origin if row else None
+        if row and self.source == ALL:
+            families = list(dict.fromkeys(s.split(" ")[0] if s.startswith(("Firehawk ","Vetta ","AMPLIFi ")) else s
+                                          for s in row.source.split(" / ")))
+            self.selection_label.config(text=self.selection_label.cget("text")+"    ·    "+" / ".join(families))
+        if isinstance(origin,Catalog) and selected[0] in self.trial_keys:
             key = self.trial_keys[selected[0]]
-            src = self.source.library
+            src = origin.library
             if key in NATIVE:
                 hd=self.hd_source()
                 nk=NATIVE[key]+self.suffix
@@ -589,7 +731,7 @@ class Editor:
                     return
                 ref=self.bank.reference(hd,nk)
                 problem=self.problem(target,ref)
-                self.capacity.config(text=problem or "Uses the matching stock POD model. Firehawk HD processing differs.",fg=AMBER)
+                self.capacity.config(text=problem or "Uses the matching stock POD model from your library.",fg=AMBER)
                 if not problem and self.proposal(target,ref)!=self.plan:
                     self.assign_btn.config(state="normal")
                 return
@@ -629,18 +771,27 @@ class Editor:
             elif self.suffix and "more bytes" in problem:
                 if key=="MississippiCriminal" and self.bank.is_stock:
                     problem="Too large alone. Select Both and slot 13 to fit this model."
+            if isinstance(src,Vetta) and not problem:
+                self.capacity.config(text=("Vetta curves + "+src.template.title+" template. Experimental. Offline only."
+                                     if key in VARIANTS else "Vetta catalog match. Uses "+src.template.title+" processing."),fg=AMBER)
+                return
             info = " + POD Farm knob settings" if trial.tone else " amp data"
             if trial.grids and not problem:
                 self.capacity.config(text=f"Grid trial   /   {trial.grids} expanded control grids   /   {trial.size:,} bytes. Knob response untested.",fg=AMBER)
                 return
             self.capacity.config(text=problem or f"{src.title}{info}   •   {trial.size:,} bytes   •   Offline trial",fg=AMBER)
             return
-        if isinstance(self.source, Catalog):
+        if isinstance(origin, Catalog):
             name = self.donors.item(selected[0], "values")[0] if selected else "No matching amps"
             self.preview.config(text=f"{name}   •   Catalog only")
             self.capacity.config(text="Name only. No Pro X conversion for this item.", fg=AMBER)
             return
-        if not selected or not self.slots.selection():
+        if self.bank and not self.picker_groups[self.source_picker.current()]:
+            self.preview.config(text="No models loaded")
+            self.capacity.config(text="Choose POD Farm to scan the installation." if self.source=="POD Farm" else
+                                 "Use Add to library to choose a compatible firmware file.",fg=SOFT)
+            return
+        if not row or not self.slots.selection() or target not in self.bank.targets:
             hint = "Clear the search or turn off Fits only." if self.slots.selection() else "Turn off Changes only to see all slots."
             if not self.bank:
                 hint = "Click Open target firmware and choose an HD image."
@@ -651,14 +802,14 @@ class Editor:
             self.preview.config(text="No matching amps" if self.bank else "Firmware required")
             self.capacity.config(text=hint,fg=SOFT)
             return
-        source = selected[0] + self.suffix
-        ref = self.bank.reference(self.source, source)
-        free = self.bank.targets[target].capacity - self.source.entries[source].size
+        source = row.key + self.suffix
+        ref = row.ref
+        free = self.bank.targets[target].capacity - origin.entries[source].size
         problem = self.problem(target, ref)
         fit = problem or f"{free:,} bytes spare"
         costs = self.bank.costs
-        dsp = (f"HD500X reference DSP  {costs[target]:.1f} → {self.source.costs[source]:.1f} / 88.4"
-               if self.device == "HD500X" and target in costs and source in self.source.costs else "DSP estimate unavailable")
+        dsp = (f"HD500X reference DSP  {costs[target]:.1f} → {origin.costs[source]:.1f} / 88.4"
+               if self.device == "HD500X" and target in costs and source in origin.costs else "DSP estimate unavailable")
         current = self.plan.get(target,target)
         same = (self.proposal(target,ref)==self.plan) if not problem else False
         before, after = self.bank.label(current), self.bank.label(ref)
@@ -690,7 +841,7 @@ class Editor:
 
     def drag_start(self, event):
         self.drag = self.donors.identify_row(event.y)
-        if isinstance(self.source,Catalog) and self.drag not in self.trial_keys:
+        if self.drag and not self.donor_rows[self.drag].ref:
             self.drag = None
 
     def drag_motion(self, event):
@@ -721,11 +872,25 @@ class Editor:
         if self.donors.selection() and self.slots.selection():
             self.put(self.slot, self.donors.selection()[0])
 
+    def restore_stock(self):
+        hd = self.hd_source()
+        if not hd:
+            return self.notify(f"Add the stock {self.device} 2.62 PHF to your library first.",AMBER)
+        key = self.slot+self.suffix
+        if key not in hd.targets:
+            return self.notify("There is no matching stock slot.",AMBER)
+        self.put(self.slot,self.slot,hd)
+
     def restore(self):
         self.put(self.slot, self.slot, self.bank)
 
     def put(self, slot, donor, origin=None):
-        origin = origin or self.source
+        picked = origin is None
+        if picked:
+            row = self.donor_rows.get(donor)
+            origin = row.origin if row else self.source
+            if origin==ALL:
+                return
         if not self.bank:
             return
         target = slot + self.suffix
@@ -741,7 +906,8 @@ class Editor:
             else:
                 source = self.bank.reference(origin.library,key+self.suffix)
         else:
-            source = self.bank.reference(origin, donor + self.suffix)
+            name = row.key if picked and row else donor
+            source = self.bank.reference(origin, name + self.suffix)
         try:
             pending=self.proposal(target,source)
             if pending==self.plan:
@@ -752,7 +918,7 @@ class Editor:
         self.history[self.device].append(self.plan.copy())
         self.plans[self.device] = pending
         self.slot = slot
-        if origin is self.source and self.donors.exists(donor):
+        if picked and self.donors.exists(donor):
             self.donors.selection_set(donor)
         self.refresh()
 
@@ -782,15 +948,15 @@ class Editor:
         if not name:
             return
         path = Path(name)
-        if filename is None and path.suffix.lower() in (".tmf", ".json"):
+        if filename is None and path.suffix.lower() in (".syx", ".tmf", ".json"):
             return messagebox.showinfo("Choose a POD HD target",
-                "Open your POD HD firmware first. Use Import amps for TMF files or More → Open project for JSON files.",
+                "Open your POD HD firmware first. Use Import firmware for SYX or TMF files or More → Open project for JSON files.",
                 parent=self.root)
         if path.suffix.lower() == ".json" and self.bank is None and self.start_page is not None:
             return messagebox.showinfo("Open project", "Choose the project’s target firmware, then use More → Open project.",parent=self.root)
         if path.suffix.lower() == ".json":
             return self.load(path)
-        if path.suffix.lower()==".tmf" and self.store:
+        if path.suffix.lower() in (".tmf",".syx") and self.store:
             return self.add_firmware([name])
         try:
             bank = Bank(None, path)
@@ -817,7 +983,8 @@ class Editor:
         self.banks[model] = bank
         self.drag = None
         self.select(model)
-        self.notify("Choose a target slot on the left and a replacement on the right.", MINT)
+        if not self.store:
+            self.notify("Choose a target slot on the left and a replacement on the right.", MINT)
 
     def inspect(self, lines, title):
         win = tk.Toplevel(self.root, bg=BG, padx=16, pady=14)
@@ -868,17 +1035,23 @@ class Editor:
         if self.bank:
             button(win, "All records", self.inventory).pack(side="left", pady=(15,0))
 
+    def confirm_save(self,paths):
+        from local_save import confirm
+        return confirm(self.root,paths,self.store.root if self.store else None)
+
     def save(self):
+        from local_save import write_files
         if not self.bank:
             return self.files()
-        name = filedialog.asksaveasfilename(parent=self.root, title="Save a new project", defaultextension=".json",
+        name = filedialog.asksaveasfilename(parent=self.root, title="Save project", defaultextension=".json",
                                             initialfile=MODELS[self.device][0]+"-amps.json",
                                             filetypes=[("Amp project", "*.json")], confirmoverwrite=False)
         if name:
             try:
                 if Path(name).suffix.lower() != ".json":
                     raise ValueError("Choose a .json project filename.")
-                write_new(Path(name), json.dumps(self.bank.project(self.plan), indent=2).encode())
+                if not write_files({Path(name):json.dumps(self.bank.project(self.plan), indent=2).encode()},self.confirm_save):
+                    return
                 self.saved[self.device] = self.plan.copy()
                 self.notify("Project saved to " + Path(name).name, MINT)
             except (ValueError, OSError) as exc:
@@ -893,13 +1066,13 @@ class Editor:
             try:
                 def locate(filename):
                     return filedialog.askopenfilename(parent=self.root, title=f"Locate extraction firmware — {filename}",
-                            filetypes=[("Source firmware", "*.phf *.offline *.free *.tmf"), ("All files", "*")])
+                            filetypes=[("Source firmware", "*.phf *.offline *.free *.tmf *.syx"), ("All files", "*")])
                 plan = self.bank.load(Path(name), locate)
                 if plan is None:
                     return
                 for digest,item in self.bank.sources.items():
                     if isinstance(item,Library):
-                        self.inputs[item.source] = tmf_catalog(item.source,item)
+                        self.inputs[item.source] = item.catalog() if isinstance(item,Vetta) else tmf_catalog(item.source,item)
                     else:
                         self.inputs[digest] = item
                 self.history[self.device].append(self.plan.copy())
@@ -926,15 +1099,33 @@ class Editor:
             except (ValueError, OSError) as exc:
                 messagebox.showerror("Open project", str(exc), parent=self.root)
 
+    def current_export(self):
+        """A draft can be reused only while the exact exported file is still there."""
+        record = self.last_export.get(self.device)
+        if record and self.bank and (self.bank.digest,self.plan)==record[:2]:
+            from firmware import read_image
+            try:
+                if hashlib.sha256(read_image(record[2])).hexdigest()==record[3]:
+                    return record[2],record[3]
+            except (ValueError,OSError):
+                pass
+        return None
+
     def export(self):
-        name = filedialog.asksaveasfilename(parent=self.root, title=f"Export {self.device} to a new file — {getattr(self.bank,'display_name',self.bank.source.name)}",
+        name = filedialog.asksaveasfilename(parent=self.root, title=f"Export {self.device} — {getattr(self.bank,'display_name',self.bank.source.name)}",
                         initialfile=MODELS[self.device][0]+"-custom.phf.offline",
                         defaultextension=".phf.offline", filetypes=[("Offline preview","*.phf.offline"),("PHF file","*.phf")],
                         confirmoverwrite=False)
         if name:
             try:
-                report=self.bank.export(self.plan, Path(name))
+                path = Path(name)
+                report=self.bank.export(self.plan, path, approve=self.confirm_save)
+                if report is None:
+                    return
                 self.saved[self.device] = self.plan.copy()
+                self.last_export[self.device] = (self.bank.digest,self.plan.copy(),path,report["output_sha256"])
+                if path.resolve()==self.bank.source.resolve():
+                    self.open_firmware(path)
                 moved=len(report.get("relocated_bytes_left",{}))
                 if moved:
                     self.notify(f"Verified offline. {len(report['changes'])} edits, {moved} records moved. Do not flash.",AMBER)
@@ -1015,7 +1206,7 @@ class ModelWindow:
         else:
             self.table = tree(self.frame, ("Row", "Original slot", "Model label", "Data match", "Status"),
                               (45,155,160,160,126))
-            self.help.config(text="Data match compares model records with the 2.62 catalog. A dash means no match or no standard slot. This list does not indicate device availability.")
+            self.help.config(text="Data match checks stock records and known imported models. A dash means no match or no standard slot. This list does not indicate device availability.")
         self.query.set("")
 
     def refresh(self):

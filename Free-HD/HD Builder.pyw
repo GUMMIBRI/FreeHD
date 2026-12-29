@@ -143,12 +143,41 @@ if __name__=="__main__":
     import sys
     from slot_editor import Editor
     root=tk.Tk()
-    testing = any(x in sys.argv for x in ("--self-test","--test-import","--test-studio"))
+    testing = any(x in sys.argv for x in ("--self-test","--test-import","--test-studio","--test-vetta"))
     if testing:
         root.withdraw()
     from bank import APP, PRE
     editor=Editor(root, Builder, library_dir=None if testing else APP/"Library", choose_target=not testing)
-    if "--test-studio" in sys.argv:
+    if "--test-vetta" in sys.argv:
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from bank import Bank
+        import prox
+        from vetta import VARIANTS
+        editor.select("HD Pro X")
+        files = list((Path.home()/"Downloads"/"Vetta 2.50").glob("Vetta_*_2_50_firmware.syx"))
+        assert len(files)==2
+        def fail(lines,title):
+            raise ValueError(str(lines))
+        editor.inspect = fail
+        editor.add_firmware([editor.paths["AMPLIFi TT 2.61"],*files])
+        root.update()
+        for slot,key in zip(("Tweed B-Man Nrm","Class A-30TB"),VARIANTS):
+            editor.slot = slot
+            editor.refresh()
+            matches = [iid for iid,r in editor.donor_rows.items() if r.key==key]
+            assert len(matches)==1
+            editor.donors.selection_set(matches[0])
+            editor.assign()
+            root.update()
+        with TemporaryDirectory() as folder:
+            dest = Path(folder)/"Vetta.phf.offline"
+            editor.bank.export(editor.plan,dest)
+            result = Bank(None,dest)
+            for slot,key in zip(("Tweed B-Man Nrm","Class A-30TB"),VARIANTS):
+                assert prox.recognized(result,result.entries[slot])==key
+        root.destroy()
+    elif "--test-studio" in sys.argv:
         from studio import Studio
         from tempfile import TemporaryDirectory
         from model_map import read_tones
@@ -193,6 +222,10 @@ if __name__=="__main__":
         s.transfer()
         root.update()
         assert editor.bank.digest==rig.bank.digest
+        from firmware_review import review
+        verified=review(editor.bank,{})
+        assert len(verified.rows)==91 and verified.presets==512 and verified.unresolved==0
+        editor.check_firmware().destroy()
         popup=editor.show_blocks()
         popup.mode(1)
         assert len(popup.dest.get_children())==21

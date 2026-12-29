@@ -129,8 +129,9 @@ class AmpTests(unittest.TestCase):
             root.update()
             editor.query.set("panama")
             root.update()
-            self.assertEqual(editor.donors.get_children(),("BF 'Lux Vib","PV Panama"))
-            self.assertIn("09",editor.donors.item("BF 'Lux Vib","values")[0])
+            self.assertEqual(editor.donors.get_children(),("PV Panama",))
+            self.assertTrue(editor.source.is_stock)
+            self.assertIn("33",editor.donors.item("PV Panama","values")[0])
             self.assertEqual(editor.bank.label("BF 'Lux Vib"),"PV Panama")
             editor.technical.set(False)
             editor.columns()
@@ -179,7 +180,9 @@ class AmpTests(unittest.TestCase):
         original = editor.bank.source
         editor.add_firmware([self.folder / stock_file("HD500X")])
         self.assertEqual(editor.bank.source,original)
-        self.assertIn("HD500X",editor.source_picker.get())
+        self.assertEqual(editor.source_picker.get(),"HD models")
+        self.assertEqual(editor.source_picker["values"].count("HD models"),1)
+        self.assertIn("0 new models",editor.status["text"])
         self.assertIn("HD Pro X",editor.info["text"])
         for model, (product, _) in MODELS.items():
             editor.devices[model].invoke()

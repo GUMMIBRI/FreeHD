@@ -11,6 +11,8 @@ from phf_report import load_catalog
 from stock import MODELS, stock_file
 from firehawk_hd import Library, Trial
 import prox
+import factory_restore
+from vetta import Vetta, IMAGES
 import pre_space
 import sections
 
@@ -358,7 +360,12 @@ class Bank:
                     pre_space.layout(self,{**(plan or {}),target:source})
                 return ""
             if not prox.compatible_route(self,donor,b):
-                return "The images use different processing chains. Import the original Firehawk or AMPLIFi source."
+                if donor.is_stock and self.device==donor.device=="HD Pro X":
+                    if target!=key:
+                        return f"Restore {b.name} in its original slot {donor.numbers[key]:02} first."
+                    factory_restore.prepare(self,donor,key)
+                else:
+                    return "These images use different processing chains. Choose the original model source."
         except ValueError as exc:
             return str(exc)
         if b.shared:
@@ -377,6 +384,7 @@ class Bank:
             problem = self.issue(target, source,plan)
             require(not problem, problem)
             require(target != source, "Remove redundant assignments.")
+        factory_restore.for_plan(self,plan)
         prox.validate_plan(self,{k:v for k,v in plan.items() if k in self.targets and not v.startswith(sections.REPAIR)})
 
     def load(self, path, locate=None):
@@ -404,6 +412,15 @@ class Bank:
                 return None
             if digest in {sha for title,(_,sha) in SOURCES.items() if title.startswith(("Firehawk","AMPLIFi"))}:
                 bank = Library(Path(choice))
+            elif digest in IMAGES:
+                template = next((s for s in [*self.sources.values(), *pending.values()]
+                                 if isinstance(s, Library) and not isinstance(s, Vetta)),None)
+                if not template:
+                    companion = locate("Firehawk 1.30 or AMPLIFi TT 2.61.tmf")
+                    if not companion:
+                        return None
+                    template = Library(Path(companion),False)
+                bank = Vetta(Path(choice),template)
             else:
                 bank = Bank(None, Path(choice))
             require(bank.digest == digest, "This extraction file differs from the one used for the project.")
@@ -440,6 +457,9 @@ class Bank:
 
     def _write(self,plan):
         modified = bytearray(self.stream)
+        restores = factory_restore.for_plan(self,plan)
+        for restore in restores.values():
+            restore.write(modified)
         for target, source in plan.items():
             donor, key = self.resolve(source)
             if target in self.blocks:
@@ -501,6 +521,8 @@ class Bank:
                                     donor_file=donor.source.name, donor_sha256=donor.digest,
                                     donor_slot=key,
                                     parameter_bytes=src.size, padding_bytes=dst.capacity-src.size))
+                if name in restores:
+                    changes[-1].update(restores[name].verify(self,after,reversed_stream))
         require(reversed_stream == self.stream, "Unexpected change outside the selected slots")
         report = self.project(plan)
         report["panel_names"] = {f"{e.code:08X}":e.name for e in (*actual.values(),*blocks.values())}
@@ -510,8 +532,9 @@ class Bank:
                       status="Offline experiment only. Device acceptance, DSP limits and audio untested.")
         return result, report
 
-    def export(self, plan, target):
-        require(target.name.lower().endswith((".phf.offline",".phf")), "Choose a new .phf or .phf.offline file.")
+    def export(self, plan, target, *, approve=None):
+        from local_save import write_files
+        require(target.name.lower().endswith((".phf.offline",".phf")), "Choose a .phf or .phf.offline file.")
         if plan:
             image, report = self.assemble(plan)
         else:
@@ -519,11 +542,6 @@ class Bank:
             image,report=self.image,self.project(plan)
             report.update(changes=[],output_sha256=self.digest,checks="Exact copy without changes.")
         side = Path(str(target) + ".json")
-        write_new(side, json.dumps(report, indent=2).encode())
-        try:
-            write_new(target, image)
-        except Exception:
-            side.unlink(missing_ok=True)
-            raise
-        require(target.read_bytes() == image, "Disk readback failed. Discard the export.")
+        if not write_files({side:json.dumps(report, indent=2).encode(),target:image},approve):
+            return None
         return report

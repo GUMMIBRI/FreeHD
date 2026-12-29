@@ -3,7 +3,8 @@ import struct
 from pathlib import Path
 from collections import Counter
 
-from bank import Bank, PRE, write_new
+from bank import Bank, PRE
+from local_save import write_files
 from firmware import word, require, PRODUCT
 from label_ids import OTHER_KEYS
 from model_map import parse_tones,TONE,SET,BUNDLE,text
@@ -350,10 +351,10 @@ class Rig:
         if text(self.data[:32])!=value:
             self.write(0,value.encode().ljust(16)+bytes(16))
 
-    def save(self,path,group=False):
+    def save(self,path,group=False,*,approve=None):
         path=Path(path)
         ext=(".px" if self.device=="HD Pro X" else ".5x")+("s" if group else "e")
-        require(path.suffix.lower()==ext,"Choose a new "+ext+" file.")
+        require(path.suffix.lower()==ext,"Choose a "+ext+" file.")
         first=self.index//64*64 if group else self.index
         indices=range(first,first+(64 if group else 1))
         require(indices.stop<=len(self.tones),"A full setlist needs 64 tones.")
@@ -368,7 +369,8 @@ class Rig:
                     pos=start+offset(i)
                     require(word(payload,pos)==EMPTY[i] and payload[pos+8]==payload[pos+11]==0,
                             "Could not verify both cabinet bypasses.")
-        write_new(path,payload)
+        if not write_files({path:payload},approve):
+            return False
         require(path.read_bytes()==payload,"Saved file did not verify.")
         for j in indices:
             if self.cabs_off:

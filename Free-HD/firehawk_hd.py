@@ -179,6 +179,7 @@ class Library:
         pool = at(0)
         self.entries = {}
         self.native = {}
+        self.graphs = {}
         for i,key in tmf_identifiers(data,*VERSIONS[version], indexed=True):
             if key in NATIVE:
                 self.native[key]=NATIVE[key]
@@ -188,6 +189,8 @@ class Library:
             ops = graph(w,pool)
             expanded=[]
             settings,tables = controls(w,expanded)
+            if key in ("BritPlexiJumpLead", "CaliDiamondPlate"):
+                self.graphs[key] = ops,settings,tables
             encoded,route = encode(ops,settings,tables)
             expected,length = reference()[1][key]
             require(len(route)==length and hashlib.sha256(encoded[8:]+route).hexdigest()==expected,

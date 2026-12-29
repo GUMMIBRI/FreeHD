@@ -8,6 +8,7 @@ Library/
 *.phf*
 *.vaf*
 *.tmf*
+*.syx
 *.offline
 *.px[bes]
 *.5x[bes]

@@ -26,13 +26,46 @@ The setlist selector reads the eight default names from the opened firmware. For
 
 ## CFW Builder
 
-Use **Use this firmware** to carry the profile between tabs. In **Effects & cabs**, drag between two rows on the left to swap compatible slots. Drag a replacement from the right onto a slot on the left to replace it. Both sides of a swap must fit. Restore clears a single pending replacement. Undo in the main window reverses a whole swap. Export saves a new firmware file. **Panel names** compares full and preamp names side by side. **Use matched amp names** corrects known, mismatched labels in the draft after review. Firmware exports are offline experiments. See [references](CREDITS.md).
+## Check a firmware file or draft
+
+In **CFW Builder**, open your target and click **Check firmware**. Free HD reads the current file or assembles your draft in a temporary folder and opens it with the Live Editor reader. The check leaves the target and draft unchanged. Double-click a row to edit the slot.
+
+* **Pair** lists full or preamp slots with the same base name. Multiple candidates require manual selection. **Unpaired** includes full-only models and preamps whose original full amp was replaced.
+* **Duplicates** shows every member of a group with matching model data. Each slot keeps its own ID. Changing one can affect presets that use it. A duplicate does not guarantee that a particular replacement fits.
+* **Presets** counts embedded presets referencing the slot on either path, including bypassed paths. To check your own saved presets, use **Model map** and open a preset, setlist or bundle.
+* **Check labels** lists unrecognized data, ambiguous IDs and naming discrepancies. **Panel names** can suggest corrections for known records. A label match does not establish hardware compatibility or sound.
+
+Choose **Restore stock** for a supported slot after adding an original 2.62 image for your target. **Discard edit** returns a draft slot to its state when opened. After export, choose **Use this firmware** to open the saved result in Live Editor. Free HD checks that the draft and the exported bytes still match before reusing the file.
+
+### Keep your amps with Free HD
+
+Choose **Add to library** to import one or more firmware files. Opening a target from Live Editor or CFW Builder saves a local copy too. **My firmware** reopens saved POD targets by name. The short identifier distinguishes different edits with the same filename. Save a project separately to keep a draft.
+
+**Restore stock** puts the factory model back in a selected slot using a stock image for the same POD. **Discard edit** returns to the opened file. On a Pro X, a recognized previous conversion may require restoring both copies of the original processing chain. If another slot still uses the converted sound, the builder checks for an unused chain and records the relocation in the export report. Keep this experimental operation offline.
+
+When a file adds no new playable models, the library keeps your search, sort, genre, slot and selection in place. Both Firehawk 1.30 images share one catalog. Names with identical processing are grouped in All models. Select the family to browse every named catalog entry.
+
+Select **All models** in the source list to browse the selected amp type across your library. Filter by **HD models**, **Firehawk / AMPLIFi**, **Vetta / HD147**, or **POD Farm**. HD models prefers a stock HD Pro X or HD500X bank when available. Without a stock copy it shows the open bank. HD300 and DT firmware cannot yet supply amp records here. HD147 entries use catalog matches, with no direct ROM import. Individual custom files stay under **My firmware → Saved builds** and contribute their models to All models. Identical processing data and settings share a row. Select a row to see which sources contain it. Different versions can share a name. The **HD** or **TMF** suffix distinguishes native POD models from conversions. Search also checks source names and known aliases. Choose a family and select **Source order** to see the catalog order.
+
+Firmware exports, projects, presets and setlists can replace existing files. Select the existing filename and confirm once. A firmware export lists the firmware and its companion JSON report together if both exist. Cancel leaves them unchanged. Saving over your open firmware reloads the saved image for the next edit. Keep a separate original and save outside the managed **Library** folder.
+
+**Genre** uses suggested styles based on model names. **Sort** groups by genre or orders by name or record size. **Smallest first** and **Largest first** show parameter bytes. DSP usage and processing chain capacity are separate constraints. **Fits only** checks the selected destination.
+
+**Vetta / TMF** accepts Vetta HD and Combo 2.50 firmware in SYX format. Supply Firehawk FX or 1500 1.30 or AMPLIFi TT 2.61 as a processing template. Free HD checks the library and local firmware locations. Both Vetta files have the same amp bank, so either file is sufficient.
+
+* **Vetta Brit J-800** applies the Vetta grid and a derived drive response to the matching Plexi Jump Lead processing layout.
+* **Vetta Cali Diamond Plate** applies the three differing Vetta grid values to the Cali Diamond Plate template.
+* The remaining 77 entries use matching TMF models. These are catalog matches. Fixed settings, channel volume and DSP processing come from the template or POD conversion. The two variants are experimental approximations. No device or audio verification has been performed. Keep exports offline.
+
+Keep the **Library** folder beside the executable when moving Free HD. The folder includes your local firmware copies. Keep it private and back it up separately. Delete neither the files inside **Sources** nor individual model records if you want saved projects to remain usable.
+
+Use **Use this firmware** to carry the profile between tabs. In **Effects & cabs**, drag between two rows on the left to swap compatible slots. Drag a replacement from the right onto a slot on the left to replace it. Both sides of a swap must fit. Restore clears a single pending replacement. Undo in the main window reverses a whole swap. Export saves the firmware and a matching report. **Panel names** compares full and preamp names side by side. **Use matched amp names** corrects known, mismatched labels in the draft after review. Firmware exports are offline experiments. See [references](CREDITS.md).
 
 ## Files and build
 
 Choose your own HD Pro X P26 or HD500X P25 main firmware with the 2.62 layout. Compatible custom files can be reopened. Start with **Open firmware** to work on presets, or **CFW Builder → Open target firmware** for a firmware draft. **Fits only** filters replacement records by compatibility. Export is an offline experiment. Do not flash experimental files. No device acceptance or on-screen names have been verified.
 
-Choose **Firehawk / TT** and select a detected file or browse for a TMF. Choose **Full**, **Preamp**, or **Both**. **All** shows every slot and changes only the selected row. **Fits only** filters choices. On a stock Pro X, choose **Both** at 13 for Mississippi Criminal and its preamp at 63. A repack moves amp records within the existing firmware space. Review the count before export. Firehawk FX and 1500 1.30 and AMPLIFi TT 2.61 share 83 experimental amp conversions. Firehawk also lists 29 HD matches sourced from the stock POD image. See [model and test notes](FIREHAWK.md). POD Farm supplies catalog information and selected defaults. This is an offline experiment. Do not flash these conversions.
+Choose **Vetta / TMF** and select a detected file or browse for a TMF. Choose **Full**, **Preamp**, or **Both**. **All** shows every slot and changes only the selected row. **Fits only** filters choices. On a stock Pro X, choose **Both** at 13 for Mississippi Criminal and its preamp at 63. A repack moves amp records within the existing firmware space. Review the count before export. Firehawk FX and 1500 1.30 and AMPLIFi TT 2.61 share 83 experimental amp conversions. Firehawk also lists 29 HD matches sourced from the stock POD image. See [model and test notes](FIREHAWK.md). POD Farm supplies catalog information and selected defaults. This is an offline experiment. Do not flash these conversions.
 
 Use Python 3.11 with Tk on Windows. From this folder, run **Start Free HD.cmd** for the source version or build the portable executable with these commands.
 
@@ -41,4 +74,4 @@ python -m pip install pyinstaller==6.22.3
 python -m PyInstaller --noconfirm "Free HD.spec"
 ```
 
-Run `python -B -m unittest discover -v` from this folder. Integration tests need your own P25 and P26 2.62 originals, Firehawk 1.30 files, AMPLIFi TT 2.61, and local installations or samples for the sources being tested. Some tests depend on specific local custom files. These are not distributed. The packaging checks use `--test-studio`, `--self-test` and `--test-import` with the original inputs available. See [third-party notices](../DT-Studio/notices) and [preset format credits](CREDITS.md).
+Run `python -B -m unittest discover -v` from this folder. Integration tests need your own P25 and P26 2.62 originals, Firehawk 1.30 files, AMPLIFi TT 2.61, and local installations or samples for the sources being tested. Some tests depend on specific local custom files. These are not distributed. The packaging checks use `--test-studio`, `--self-test`, `--test-vetta` and `--test-import` with the original inputs available. See [third-party notices](../DT-Studio/notices) and [preset format credits](CREDITS.md).

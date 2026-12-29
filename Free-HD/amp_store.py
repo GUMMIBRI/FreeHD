@@ -10,6 +10,7 @@ from bank import Bank
 from firmware import require, read_image
 from catalogs import Catalog, farm_catalog, farm_tone, paired, tmf_catalog
 from firehawk_hd import Library
+from vetta import Vetta, VARIANTS
 
 
 def sha(raw):
@@ -59,7 +60,12 @@ class Store:
         raw=source.image if is_hd else read_image(path)
         digest=sha(raw)
         base=self.sources/digest
-        target=base/("source.phf" if is_hd else "source.tmf")
+        vetta = not is_hd and isinstance(source.library,Vetta)
+        if vetta:
+            template = source.library.template
+            if template.digest not in self.library:
+                self.snapshot(tmf_catalog(template.source,template))
+        target=base/("source.phf" if is_hd else "source.syx" if vetta else "source.tmf")
         store_file(target,raw)
         meta=base/"source.json"
         if not meta.exists():
@@ -76,6 +82,11 @@ class Store:
                     store_file(self.root/folder/entry.family/f"{safe} - {sha(data)[:16]}.model",data)
             copy=Bank(None,target)
             copy.display_name=source.source.name if source.source!=target else getattr(source,"display_name",target.name)
+        elif vetta:
+            copy = Vetta(target,template).catalog()
+            for k in VARIANTS:
+                entry = copy.library.entries[k]
+                self.save_amp("Vetta",entry.name,entry.data+entry.route)
         else:
             copy=tmf_catalog(target)
             if copy.library:
@@ -117,7 +128,7 @@ class Store:
         catalog=Catalog("POD Farm",index,tuple(names))
         other=self.library.get(data.get("companion"))
         if not isinstance(other,Catalog) or not other.library:
-            other=next((s for s in self.library.values() if isinstance(s,Catalog) and s.library),None)
+            other=next((s for s in self.library.values() if isinstance(s,Catalog) and s.library and not isinstance(s.library,Vetta)),None)
         if not other:
             return catalog
         tone=False
@@ -133,9 +144,13 @@ class Store:
         return paired(catalog,lib)
 
     def reopen(self):
+        vetta_files = []
         for marker in sorted(self.sources.glob("*/complete")):
             folder=marker.parent
             try:
+                if (folder/"source.syx").is_file():
+                    vetta_files.append(folder/"source.syx")
+                    continue
                 hd=folder/"source.phf"
                 path=hd if hd.is_file() else folder/"source.tmf"
                 require(sha(read_image(path))==folder.name,"Source fingerprint differs.")
@@ -150,6 +165,16 @@ class Store:
                 yield item
             except (ValueError,TypeError,KeyError,OSError) as exc:
                 self.warnings.append(f"{folder.name[:8]} — {exc}")
+        for path in vetta_files:
+            try:
+                require(sha(read_image(path))==path.parent.name,"Source fingerprint differs.")
+                template = next((c.library for c in self.library.values() if isinstance(c,Catalog)
+                                 and c.library and not isinstance(c.library,Vetta)),None)
+                item = Vetta(path,template).catalog()
+                self.library[path.parent.name] = item
+                yield item
+            except (ValueError,OSError) as exc:
+                self.warnings.append(f"Vetta — {exc}")
         for path in sorted((self.root/"POD Farm").glob("*.json"),key=lambda f:f.stat().st_mtime):
             try:
                 yield self.read_farm(path)

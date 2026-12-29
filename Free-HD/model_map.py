@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 from bank import REFERENCE
 from firehawk_hd import Trial
-from prox import recognized
+from prox import recognized, NAMES
+from bank import PRE
 from firmware import PRODUCT, require, word
 
 KNOWN = {row["reference_sha256"]: row["model"] for row in REFERENCE}
@@ -36,15 +37,18 @@ def models(bank, plan):
             origin, key = bank.resolve(plan[slot])
             entry = origin.entries[key]
             if isinstance(entry, Trial):
-                yield Model(number,code,slot,entry.name,"","Firehawk trial")
+                yield Model(number,code,slot,entry.name,"","Import draft")
                 continue
             record, name = entry.code, bank.label(plan[slot])
         digest = origin.fingerprints.get(record)
         match = KNOWN.get(digest, "")
         source_slot = key if slot in plan else slot
-        if source_slot in getattr(origin,"entries",{}) and not match and recognized(origin,origin.entries[source_slot]):
-            yield Model(number,code,slot,name,"Firehawk","Trial data")
-            continue
+        if source_slot in getattr(origin,"entries",{}) and not match and counts[code]==1:
+            trial = recognized(origin,origin.entries[source_slot],identify=True)
+            if trial:
+                match = NAMES[trial]+(PRE if source_slot.endswith(PRE) else "")
+                yield Model(number,code,slot,name,match,"Trial data" if name==match else "Label differs")
+                continue
         if counts[code] != 1:
             state = "Duplicate ID"
         elif not digest:

@@ -7,7 +7,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 
-from bank import Bank, discover, PRE
+from bank import Bank, discover, PRE, unpack
 from catalogs import farm_tone, auto_farm, paired
 from firehawk_hd import Library, NAMES
 from firmware import word
@@ -93,7 +93,11 @@ class ConversionTests(unittest.TestCase):
         b.add_source(result)
         self.assertIn("different processing",b.issue(SLOT,b.reference(result,SLOT)))
         result.add_source(b)
-        self.assertIn("different processing",result.issue(SLOT,result.reference(b,SLOT)))
+        self.assertFalse(result.issue(SLOT,result.reference(b,SLOT)))
+        restored,report=result.assemble({SLOT:result.reference(b,SLOT)})
+        self.assertTrue(report["changes"][0]["restored_stock_chain"])
+        self.assertEqual(b.stream[b.entries[SLOT].start:b.entries[SLOT].end],
+                         unpack(restored,b.device)[b.entries[SLOT].start:b.entries[SLOT].end])
         self.assertEqual(next(m.name for m in models(b,plan) if m.slot==SLOT),"Mississippi Criminal")
 
     def test_guardrails(self):

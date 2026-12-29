@@ -6,7 +6,14 @@ from pathlib import Path
 import struct
 
 from firmware import require, word
-from firehawk_hd import Trial, END, NAMES
+from firehawk_hd import Trial, END, NAMES as TMF_NAMES
+from vetta import VARIANTS
+
+NAMES = {**TMF_NAMES, **VARIANTS}
+VETTA_HASHES = {
+    "VettaJ800": ("c1f50c0966af62c025467941c903f1a0a065d2d5384501095b710aea93a9a952",216),
+    "VettaDiamond": ("bbf0124016abd82ac0b14f069a67cf867f0a13e780708e048a3bb9bbdd142f81",216),
+}
 
 
 @lru_cache(maxsize=1)
@@ -40,7 +47,7 @@ def recognized(bank,entry, *, identify=False):
 
 
 def trial_match(bank,entry,positions,capacity,key):
-    expected,size = reference()[1][key]
+    expected,size = VETTA_HASHES[key] if key in VETTA_HASHES else reference()[1][key]
     if size>capacity:
         return None
     a,b = [bank.stream[p:p+size] for p in positions]

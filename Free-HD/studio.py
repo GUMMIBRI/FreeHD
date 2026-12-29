@@ -46,6 +46,9 @@ class Live:
         self.process=None
         header=bar(self.frame,padx=14,pady=7)
         button(header,"Open firmware",self.open_profile).pack(side="left")
+        if suite.editor.store:
+            saved=button(header,"My firmware",lambda:suite.editor.target_menu(saved,self.open_profile))
+            saved.pack(side="left",padx=(5,0))
         self.title=label(header,"Select your firmware",INK,10,True)
         self.title.pack(side="left",fill="x",expand=True,padx=10)
         self.actions=[]
@@ -125,12 +128,25 @@ class Live:
         if path:
             self.run(lambda:self.load(path))
 
-    def load(self,path):
+    def load(self,path,expected=None):
         r=Rig(path)
+        if expected and expected!=r.bank.digest:
+            raise ValueError("The firmware changed. Reopen the file before transferring it.")
         if self.rig and self.rig.profile.digest==r.profile.digest:
+            self.rig.profile.path=r.profile.path
+            self.rig.bank.source=r.bank.source
+            if self.suite.editor.store:
+                note=self.suite.editor.remember_target(r.bank)
+                self.status.config(text=note+"   ·   Current preset edits retained.",fg=SOFT)
+            self.title.config(text=r.device+"    /    "+getattr(r.bank,"display_name",r.profile.path.name))
             return True
         if not self.can_leave():
             return False
+        builder=self.suite.editor
+        note=builder.remember_target(r.bank)
+        if note and builder.bank:
+            builder.list_sources(builder.source)
+            builder.library()
         self.rig=r
         self.rig.cabs_off=self.cabs_off.get()
         self.cab_switch.config(state="normal")
@@ -138,9 +154,9 @@ class Live:
         self.name.config(state="normal")
         for b in self.actions:
             b.config(state="normal")
-        self.title.config(text=r.device+"    /    "+r.profile.path.name)
+        self.title.config(text=r.device+"    /    "+getattr(r.bank,"display_name",r.profile.path.name))
         self.attach()
-        self.status.config(text="Setlists from the firmware file. Open a saved bundle to see your own setlist names and presets.",fg=SOFT)
+        self.status.config(text=(note+"   ·   " if note else "")+"Setlists from the firmware file. Open a saved bundle to see your own presets.",fg=SOFT)
         if r.cabs_off:
             self.toggle_cabs()
         return True
@@ -235,11 +251,12 @@ class Live:
         if not self.rig or not self.commit():
             return
         ext=(".px" if self.rig.device=="HD Pro X" else ".5x")+("s" if group else "e")
-        path=filedialog.asksaveasfilename(parent=self.root,title="Save a new "+("setlist" if group else "preset")+("  -  both cabs off" if self.rig.cabs_off else ""),
+        path=filedialog.asksaveasfilename(parent=self.root,title="Save "+("setlist" if group else "preset")+("  -  both cabs off" if self.rig.cabs_off else ""),
               filetypes=[("POD HD","*"+ext)],defaultextension=ext,confirmoverwrite=False)
         if path:
             def work():
-                self.rig.save(path,group)
+                if self.rig.save(path,group,approve=self.suite.editor.confirm_save) is False:
+                    return
                 self.sync()
                 self.status.config(text=("Saved with both cabs off    /    " if self.rig.cabs_off else "Verified local copy    /    ")+str(path),fg=MINT)
             self.run(work)
@@ -523,6 +540,8 @@ class Studio:
                 except (OSError,ValueError):
                     pass
             path=profile or preferred or candidates.get("HD Pro X") or candidates.get("HD500X")
+            if not path and builder.store and builder.saved_targets():
+                path=builder.saved_targets()[0].source
             if path:
                 self.live.open_profile(path)
 
@@ -545,20 +564,32 @@ class Studio:
         if self.active:
             if not e.bank:
                 return e.open_firmware()
-            if e.plan:
+            exported=e.current_export() if e.plan else None
+            if exported:
+                path,expected=exported
+            elif e.plan:
                 if not messagebox.askyesno("Use the draft in Live Editor",
-                         "Export the draft to a new file and open its names in Live Editor?",parent=self.root):
+                         "Export this draft and open its names in Live Editor?",parent=self.root):
                     return
                 path=e.export()
                 if not path:
                     return
+                expected=e.last_export[e.device][3]
             else:
-                path=e.bank.source
-            if self.live.run(lambda:self.live.load(path)):
+                path,expected=e.bank.source,e.bank.digest
+            if self.live.run(lambda:self.live.load(path,expected)):
                 self.tab(0)
         elif self.live.rig:
+            from firmware import read_image
+            import hashlib
+            rig=self.live.rig
+            try:
+                if hashlib.sha256(read_image(rig.profile.path)).hexdigest()!=rig.bank.digest:
+                    raise ValueError("File changed on disk. Open the updated firmware first.")
+            except (ValueError,OSError) as exc:
+                return messagebox.showerror("Open in CFW Builder",str(exc),parent=self.root)
             self.tab(1)
-            e.open_firmware(self.live.rig.profile.path)
+            e.open_firmware(rig.profile.path)
         else:
             self.live.open_profile()
 

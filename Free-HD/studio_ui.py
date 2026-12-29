@@ -125,9 +125,17 @@ def welcome(e):
     brand(heading)
     label(heading,"HD Pro X   /   HD500X",SOFT,11).pack(side="right")
     label(card,"Which firmware do you want to edit?",INK,19,True).pack(fill="x",pady=(22,3))
-    label(card,"Open your target first. Then choose amps, effects and cabinets from HD files.",SOFT,11).pack(fill="x")
-    e.browse_target = button(card,"Open target firmware…",e.open_firmware,True)
-    e.browse_target.pack(anchor="w",pady=(16,22))
+    e.library_status = label(card,"Opening a target also saves a copy in your library." if e.store else
+                                "Open your target first. Then choose amps, effects and cabinets.",SOFT,11)
+    e.library_status.pack(fill="x")
+    actions = tk.Frame(card,bg=PANEL)
+    actions.pack(fill="x",pady=(16,22))
+    e.browse_target = button(actions,"Open target firmware…",e.open_firmware,True)
+    e.browse_target.pack(side="left")
+    if e.store:
+        saved = button(actions,"My firmware",lambda:e.target_menu(saved))
+        saved.pack(side="left",padx=8)
+        button(actions,"+ Add to library…",e.add_firmware).pack(side="left")
     e.browse_target.focus_set()
     e.quick_targets = {}
     available = [m for m in MODELS if m in e.paths]
@@ -144,7 +152,7 @@ def welcome(e):
         e.quick_targets[model] = btn
         label(row,f"{MODELS[model][0]}    {name}",INK,11,True).pack(fill="x")
         label(row,str(path.parent),SOFT,9).pack(fill="x")
-    label(card,"Offline preview   •   Exports are saved separately. Do not flash them.",SOFT,10).pack(fill="x",pady=(16,0))
+    label(card,"Offline preview   •   Check your draft before export. Hardware acceptance is untested.",SOFT,10).pack(fill="x",pady=(16,0))
 
 
 def setup(e):
@@ -210,11 +218,15 @@ def setup(e):
     footer = tk.Frame(canvas,bg=BG,padx=24,pady=13)
     footer.pack(side="bottom",fill="x")
     if e.store:
-        button(footer,"Library folder",e.folder).pack(side="right")
+        saved = button(footer,"My firmware",lambda:e.target_menu(saved))
+        saved.pack(side="right")
     button(footer,"Save project…",e.save).pack(side="right",padx=(6,0))
     e.undo_btn = button(footer,"Undo",e.undo)
     e.undo_btn.pack(side="right",padx=8)
+    e.check_btn = button(footer,"Check firmware",e.check_firmware)
+    e.check_btn.pack(side="right")
     e.status = label(footer,"",SOFT,10,wraplength=550,justify="left")
+    footer.bind("<Configure>",lambda event:e.status.config(wraplength=max(230,event.width-540)))
     e.status.pack(side="left",fill="x",expand=True)
 
     detail = tk.Frame(canvas,bg=PANEL,padx=16,pady=9)
@@ -275,11 +287,11 @@ def setup(e):
     b = tk.Frame(right,bg=PANEL)
     b.pack(fill="x")
     heading = label(b,"Amp source",INK,13,True)
-    e.source_btn = button(b,"+ Import firmware…",e.add_firmware)
+    e.source_btn = button(b,"+ Add to library…" if e.store else "+ Import firmware…",e.add_firmware)
     e.source_btn.pack(side="right")
     e.farm_btn = button(b,"POD Farm…",e.add_farm)
     e.farm_btn.pack(side="right",padx=5)
-    e.tmf_btn = button(b,"Firehawk / TT",e.tmf_menu)
+    e.tmf_btn = button(b,"Vetta / TMF",e.tmf_menu)
     e.tmf_btn.pack(side="right")
     def source_width(event):
         width=e.tmf_btn.winfo_reqwidth()+e.farm_btn.winfo_reqwidth()+e.source_btn.winfo_reqwidth()+20
@@ -298,7 +310,18 @@ def setup(e):
     e.source_picker = ttk.Combobox(source,state="readonly",font=(FONT,10),width=14)
     e.source_picker.pack(side="left",fill="x",expand=True,padx=(0,5))
     e.source_picker.bind("<<ComboboxSelected>>",e.pick_source)
-    e.donors = tree(right,("Amp name","Bytes","DSP","Fit"),(170,61,48,99))
+    from amp_browser import STYLES, SORTS
+    filters = tk.Frame(right,bg=PANEL)
+    filters.pack(fill="x",pady=(0,8))
+    e.genre_filter = tk.StringVar(root,"All genres")
+    e.sort_order = tk.StringVar(root,SORTS[0])
+    for title,variable,values in [("Genre",e.genre_filter,["All genres",*sorted(STYLES),"Other"]),
+                                  ("Sort",e.sort_order,SORTS)]:
+        label(filters,title,SOFT,9).pack(side="left",padx=(0,4))
+        picker = ttk.Combobox(filters,state="readonly",textvariable=variable,values=values,width=10,font=(FONT,10))
+        picker.pack(side="left",expand=True,fill="x",padx=(0,6))
+        picker.bind("<<ComboboxSelected>>",lambda _:e.library())
+    e.donors = tree(right,("Amp name","Bytes","DSP","Genre","Fit"),(165,65,48,108,91))
     e.donors.heading("Fit",text="Status")
     e.donors.bind("<<TreeviewSelect>>",e.preview_amp)
     e.donors.bind("<Double-1>",e.double_click)

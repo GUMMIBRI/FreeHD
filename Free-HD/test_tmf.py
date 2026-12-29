@@ -76,7 +76,16 @@ class TMF(unittest.TestCase):
                 with patch("tkinter.filedialog.askopenfilenames",return_value=[str(lib.source)]):
                     e.source_btn.invoke()
                 root.update()
-                self.assertEqual(len(e.donors.get_children()),83+len(lib.native))
+                if lib is not self.libraries[0]:
+                    self.assertIn("0 new models",e.status["text"])
+                # An equivalent file leaves the current browser alone. Explicitly
+                # select this source to test binding to this particular snapshot.
+                catalog = next(c for c in e.inputs.values() if getattr(c,"library",None)
+                               and c.library.digest==lib.digest)
+                e.list_sources(catalog)
+                e.pick_source()
+                self.assertEqual(e.source_picker.get(),"Firehawk / AMPLIFi")
+                self.assertEqual(len(e.donors.get_children()),112)
                 for query in ("chemical x","herbert","x88r"):
                     e.query.set(query)
                     root.update()
