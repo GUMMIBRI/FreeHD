@@ -137,7 +137,7 @@ def table_bytes(entries,marks):
 
 # Keep the detailed per-source inventory for exports, filtering and assignments.
 # Only the display groups records by payload. Equal sizes do not establish equality.
-USE = {"HD":"Native HD","HD match":"HD match","Conversion":"Experimental",
+USE = {"HD":"Native HD","HD match":"HD match","Conversion":"Experimental","NAM":"NAM A2 Lite",
        "Archived":"Saved data","Reference":"Catalog only"}
 COLUMNS = ("Name","Type","Size","Devices","Availability","Result")
 
@@ -278,7 +278,7 @@ class Shelf:
             self.path=self.archive.root/"Listening.json"
             if self.path.is_file():
                 self.marks=json.loads(read_image(self.path))
-        self.win=w=dialog(editor,"Tone Workshop",1120)
+        self.win=w=dialog(editor,"Tone Library",1120)
         w.minsize(900,520)
         title=tk.Frame(w,bg=BG)
         title.pack(fill="x",pady=(6,9))
@@ -291,6 +291,8 @@ class Shelf:
             self.tabs[kind]=b
         button(title,"Export CSV",self.save).pack(side="right")
         button(title,"+ Add files",self.add).pack(side="right",padx=6)
+        if hasattr(editor,"hub"):
+            button(title,"+ NAM",lambda:editor.hub.edit_nam(w)).pack(side="right")
         if self.archive:
             button(title,"Scan installed",self.scan).pack(side="right")
         bar=tk.Frame(w,bg=BG)
@@ -368,6 +370,9 @@ class Shelf:
             items.insert(0,self.e.bank)
         self.fit_cache={}
         self.entries=list(inventory(items,self.archive))
+        if hasattr(self.e,"hub"):self.entries.extend(self.e.hub.extra_records())
+        if not hasattr(self.e,"hide_unsupported"):
+            self.hide_unsupported.set(not hasattr(self.e,"hub") and any(x.donor is not None for x in self.entries))
         self.records=group_rows(self.entries)
         self.source["values"]=["All sources"]+sorted({x.source for x in self.entries})
         self.source.current(0)
@@ -403,7 +408,7 @@ class Shelf:
         q=self.query.get().strip().casefold()
         supported_only=self.hide_unsupported.get()
         def visible(x):
-            return ((not supported_only or x.donor is not None) and
+            return ((not supported_only or x.donor is not None or x.status=="NAM") and
                     (self.kind=="All" or self.kind==x.kind) and
                     (self.source.current()==0 or x.source==self.source.get()) and
                     (self.status.current()==0 or (self.status.current()==1 and x.donor) or availability(x)==self.status.get() or
@@ -423,6 +428,8 @@ class Shelf:
         self.sort.arrange()
         ready=sum(bool(v[0].donor) for v in self.rows)
         self.count.config(text=f"{len(self.rows):,} models    ·    {ready:,} with HD data or conversions    ·    Click any heading to sort")
+        if supported_only:
+            self.count.config(text=(f"{len(self.rows):,} models   /   HD or NAM    /    Click a heading to sort" if self.rows else "No matches. Clear Hide unsupported to search the archive too."))
         if self.rows:
             top=self.table.get_children()[0]
             self.table.selection_set(top)
@@ -438,7 +445,7 @@ class Shelf:
         self.version()
 
     def version(self,event=None):
-        self.use.configure(state="disabled")
+        self.use.configure(state="disabled",text="Replace in draft")
         self.slots.configure(state="disabled")
         self.slots.set("")
         self.slots["values"]=[]
@@ -469,7 +476,12 @@ class Shelf:
         self.caption.config(text="   ·   ".join(parts),fg=SOFT if x.status=="Reference" else INK)
         self.options=fits(self.e.bank,self.e.plan,x)
         self.slots["values"]=[title for _,_,title in self.options]
-        if x.status=="Reference":
+        if x.status=="NAM":
+            msg=x.detail+"   /   DT50 Heavy 30 or Live Editor → NAM Slot (PC)."
+            self.use.configure(state="normal",text="Edit NAM")
+        elif x.source.startswith(("DT25","DT50")):
+            msg="DT library model. Choose the matching bank in CFW Builder → DT to edit its slots."
+        elif x.status=="Reference":
             msg=("Read only. This HD block cannot be assigned on its own." if x.token else
                  "Catalog only. These sources list a name without model data.")
         elif not x.donor:
@@ -547,6 +559,8 @@ class Shelf:
         return win
 
     def assign(self):
+        if self.item and self.item.status=="NAM":
+            return self.e.hub.edit_nam(self.win,self.item.key)
         j=self.slots.current()
         if not self.item or j<0 or j>=len(self.options):
             return
@@ -623,7 +637,7 @@ class Shelf:
 
     def add(self):
         paths=filedialog.askopenfilenames(parent=self.win,title="Add to Tone Workshop",
-              filetypes=[("Line 6 files","*.phf *.offline *.tmf *.syx *.vaf *.xtf"),("All files","*")])
+              filetypes=[("Line 6 files and installers","*.phf *.offline *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"),("All files","*")])
         if paths:
             self.e.add_firmware(paths)
             self.reload()

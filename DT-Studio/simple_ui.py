@@ -4,6 +4,7 @@ from studio_widgets import *
 from workbench import Project, read_doc, atomic, original
 import sources_dt as sources
 import os
+import mixed_workspace as ws
 
 EQ = ("bass", "mid", "treble", "presence")
 BLUE = "#90c4ff"
@@ -18,6 +19,9 @@ def no_boost(row):
 
 
 def short(model):
+    if model.origin=="NAM A2 Lite":
+        if model.name=="FULL_B52AT100-OD":return "B52 AT100 OD"
+        return model.name.replace("5150 III Red Boost","Red Boost").replace("5150 III Red","5150 Red").replace(" - Amp Only","")[:15]
     name = catalog.short(model)
     return {
         "PV Panama · 5150": "Panama",
@@ -25,7 +29,7 @@ def short(model):
         "Fuego (Brit Gain J-2000)": "Fuego",
         "Bogner Shiva": "Shiva",
         "Mandarin · OR80": "Mandarin",
-        "Bogner Überschall": "Uber",
+        "Bogner Ãœberschall": "Uber",
         "Dual Rectifier": "Treadplate",
         "AC30 Top Boost": "AC30 TB",
         "AC30 Fawn Bright": "Fawn Bright",
@@ -82,6 +86,8 @@ class Simple:
     def get_project(self):
         if not self.project:
             paths = sources.prefs(self.bank.pid)
+            if getattr(self,"host",None):
+                self.host.shared_sources(paths)
             if self.bank.stock and self.source.is_file():
                 paths[0] = self.source
             self.source_paths = paths
@@ -105,7 +111,7 @@ class Simple:
         original_tmf = paths[3]
         win = tk.Toplevel(self.win, bg=BG)
         win.title("Choose model sources")
-        win.transient(self.win)
+        win.transient(self.win.winfo_toplevel())
         win.grab_set()
         header = pack(frame(win, BG), fill="x", padx=20, pady=(12, 4))
         pack(label(header, "Model sources", 22, FG, True), side="left")
@@ -161,7 +167,13 @@ class Simple:
             try:
                 path = Path(f)
                 if i == 0:
-                    original(self.bank.pid, b.checked_read(path))
+                    candidate=b.Bank(b.checked_read(path),self.bank.pid)
+                    if not candidate.stock:
+                        if not msg.askyesno("Open custom firmware?",
+                                "This is a custom bank. Open it as your editing target? The original model source will stay unchanged.",parent=win):return
+                        win.destroy()
+                        self.load(path)
+                        return
                 elif i == 1:
                     sources.inspect_hd(path)
                 elif i == 3:
@@ -172,7 +184,7 @@ class Simple:
                 paths[i] = path
                 boxes[i].configure(text=str(path))
             except Exception as exc:
-                msg.showerror("Check source", str(exc), parent=win)
+                msg.showerror("Check source", str(exc), parent=win if win.winfo_exists() else self.win)
 
         for i, title in enumerate(
             [
@@ -231,6 +243,9 @@ class Simple:
         pack(btn(win, "Use these sources", apply, TEAL), padx=20, pady=16, fill="x")
 
     def stepbar(self):
+        if self.role=="builder":
+            import builder_view
+            return builder_view.toolbar(self)
         row = pack(frame(self.body, BG), fill="x", pady=(0, 8))
         for i, t in enumerate(["1   Models", "2   Normal", "3   Low Volume"]):
             pack(
@@ -243,6 +258,17 @@ class Simple:
                 side="left",
                 padx=(0, 4),
             )
+        if getattr(self.project,"mixed",False):
+            for text,fn,color in [("Export VAF…",lambda:ws.export(self),GOLD),
+                     ("Save",self.quick_save,TEAL),("Open",self.quick_open,EDGE),("Undo",self.undo_step,EDGE),
+                     ("Preview",lambda:ws.export(self,False),EDGE)]:
+                w=pack(btn(row,text,fn,color),side="right",padx=(4,0))
+                if text=="Save":self.save_mixed=w
+                if text=="Export VAF…":self.export_mixed=w
+                if text=="Preview":self.preview_mixed=w
+            self.mixed_status=pack(label(self.body,"",13,TEAL,True),fill="x",pady=(0,6))
+            self.update_mixed_status()
+            return
         for name, fn, color in [
             ("Build…", self.compile_project, GOLD),
             ("Save", self.quick_save, EDGE),
@@ -251,6 +277,19 @@ class Simple:
             ("Sources…", self.sources, EDGE),
         ]:
             pack(btn(row, name, fn, color), side="right", padx=(4, 0))
+
+    def update_mixed_status(self):
+        if self.role=="builder":
+            import builder_view
+            return builder_view.status(self)
+        p=self.project
+        fixed=bool(p.digest)
+        self.save_mixed.configure(text="Save voices…" if fixed else "Save project…")
+        writing=getattr(self,"writing_bank",False)
+        for w in (self.export_mixed,self.preview_mixed):w.configure(state="normal" if p.plan and not writing else "disabled")
+        self.mixed_status.configure(text=f"{len(p.plan)} / 3 NAM    •    "+(
+            f"Voice edits only    /    No new firmware needed    •    VAF {p.digest[:8]}" if fixed else
+            "Model changes    /    New firmware required    •    Save project to continue later"),fg=TEAL if fixed else GOLD)
 
     def stage_page(self, step):
         self.step = step
@@ -270,6 +309,7 @@ class Simple:
         self.stage_page(self.step)
 
     def quick_save(self):
+        if getattr(self.project,"mixed",False):return ws.save(self)
         dest = fresh_path(bank_home() / "Projects", self.bank.title, ".dtbank.json")
         self.project.export(dest, False)
         self.note("Saved both voice setups to " + str(dest), TEAL)
@@ -280,9 +320,13 @@ class Simple:
         name = fd.askopenfilename(
             title="Open a saved project",
             initialdir=d,
-            filetypes=[("DT Studio", "*.dtbank.json")],
+            filetypes=[("DT Studio","*.dtbank.json *.vaf"),("Projects","*.dtbank.json"),("Firmware","*.vaf")],
         )
         if name:
+            if Path(name).suffix.lower()==".vaf":return self.load(Path(name))
+            doc=read_doc(Path(name))
+            if doc.get("format") in (ws.FORMAT,ws.mix.FORMAT):return ws.open_mixed(self,Path(name),self.step)
+            if getattr(self.project,"mixed",False):raise ValueError("Open the matching DT firmware from Amplifier before loading this standard project.")
             p = self.project
             if p.dirty and not msg.askokcancel(
                 "Open project", "Replace the current edits? Undo can restore them."
@@ -329,6 +373,29 @@ class Simple:
     def assign_voice(self, i, n):
         p = self.project
         low = self.step == 2
+        if isinstance(n,str):
+            if not getattr(p,"mixed",False):
+                if not msg.askokcancel("Use Heavy 30?", "NAM placement uses the Heavy 30 v1 bank. Switch to that project?",parent=self.win):return
+                p=ws.open_mixed(self)
+                if not p:return
+            if n not in p.rows:
+                raise ValueError("Refresh the library to select this capture.")
+            host=p.host(n,i)
+            if not host:
+                self.idx=22
+                self.stage_page(0)
+                self.tab(5)
+                self.library_tree.selection_set("nam:"+n)
+                self.pick_source()
+                self.note("All NAM slots are in use. Choose 21, 23 or 28 to replace a model.",GOLD)
+                return
+            if host-1 not in p.plan:
+                proposal=p.propose(host-1,"nam:"+n)
+                p.savepoint()
+                p.plan=proposal
+                p.ids[i]=host
+                return self.select_builder_voice(i)
+            n=host
         if n != p.assignments(low)[0][i]:
             p.savepoint()
             if low:
@@ -388,8 +455,8 @@ class Simple:
         low = self.step == 2
         ids, _ = p.assignments(low)
         n = ids[self.edit_voice]
-        accent = BLUE if low else TEAL
-        bg = "#18263b" if low else "#142b29"
+        accent = BLUE if low else GOLD if self.role=="builder" else TEAL
+        bg = "#18263b" if low else "#292e34" if self.role=="builder" else "#142b29"
         cards = pack(frame(self.body, BG), fill="x", pady=(0, 7))
         self.cards = []
         for i, num in enumerate(ids):
@@ -412,7 +479,10 @@ class Simple:
         body = pack(frame(self.body, BG), expand=True, fill="both")
         left = pack(frame(body, width=240), side="left", fill="y", padx=(0, 10))
         left.pack_propagate(False)
-        pack(label(left, "Choose an amp", 16, FG, True), anchor="w", padx=10, pady=8)
+        title=pack(frame(left),fill="x",padx=8,pady=5)
+        pack(label(title,"Choose an amp",16,FG,True),side="left")
+        if not low and self.pid==2 and hasattr(self,"nam_button"):
+            pack(btn(title,"+ NAM",lambda:self.nam_button.invoke(),EDGE),side="right")
         area = pack(frame(left), expand=True, fill="both")
         scroll = pack(ttk.Scrollbar(area), side="right", fill="y")
         names = pack(
@@ -421,7 +491,7 @@ class Simple:
                 bg=DEEP,
                 fg=FG,
                 font=font(15),
-                selectbackground="#28534e",
+                selectbackground="#614527" if self.role=="builder" else "#28534e",
                 selectforeground=FG,
                 activestyle="none",
                 relief="flat",
@@ -434,13 +504,48 @@ class Simple:
             expand=True,
         )
         scroll.configure(command=names.yview)
-        for text in ["Keep current", "Off  ·  Blank"] + [
-            f"{k + 1:02}   " + catalog.short(p.model(k + 30 * low)) for k in range(30)
-        ]:
-            names.insert("end", text)
-        current = 0 if n is None else n + 1
+        values=[]
+        def option(key,text,color=FG):
+            values.append(key)
+            names.insert("end",text)
+            names.itemconfigure("end",fg=color)
+        if self.role=="builder":
+            for k in range(30):
+                item=p.model(k+30*low)
+                suffix="   ·   NAM" if item.origin==ws.lib.FAMILY else ""
+                option(k+1,f"{k+1:02}   "+catalog.short(item).replace(" - Amp Only","")+suffix)
+            option(None,"Keep current",DIM)
+            option(0,"Off  ·  Blank",DIM)
+            if not low and self.pid==2 and isinstance(p,ws.Mixed):
+                for key,d in ws.lib.entries().items():
+                    p.rows.setdefault(key,d)
+                    if "nam:"+key not in p.plan.values():
+                        option(key,"+  "+ws.lib.display(d,p.rows),GOLD)
+            placed=set(range(1,31))
+        elif not low and self.pid==2 and hasattr(self,"nam_button"):
+            placed=set()
+            for j in range(30):
+                item=p.model(j)
+                if item.origin==ws.lib.FAMILY:
+                    placed.add(j+1)
+                    option(j+1,f"NAM   {j+1:02}   {item.name.replace(' - Amp Only','')}",TEAL)
+            rows=ws.lib.entries()
+            if getattr(p,"mixed",False):
+                for key,d in rows.items():p.rows.setdefault(key,d)
+            for key,d in rows.items():
+                if "nam:"+key not in p.plan.values() and (getattr(p,"mixed",False) or not placed):
+                    option(key,"+  "+ws.lib.display(d,rows)+("  (cab)" if "cab" in d["cab"].lower() else ""),GOLD)
+        else:placed=set()
+        if self.role!="builder":
+            option(None,"Keep current",DIM)
+            option(0,"Off  ·  Blank",DIM)
+        for k in range(30):
+            if k+1 not in placed:option(k+1,f"{k+1:02}   "+catalog.short(p.model(k+30*low)))
+        self.voice_choices=values
+        current=values.index(n)
         names.selection_set(current)
         names.see(current)
+        if self.role!="builder" and not low and self.pid==2:names.yview_moveto(0)
         drag = []
 
         def press(e):
@@ -466,7 +571,7 @@ class Simple:
             ):
                 dest = self.edit_voice
             if dest is not None:
-                self.assign_voice(dest, None if k == 0 else k - 1)
+                self.assign_voice(dest,values[k])
             return "break"
 
         names.bind("<Button-1>", press)
@@ -498,7 +603,7 @@ class Simple:
                     else "Custom Low Volume"
                 )
                 if low
-                else "",
+                else (p.model(n-1).name+"   /   NAM" if n and p.model(n-1).origin==ws.lib.FAMILY else ""),
                 13,
                 FG,
             ),
@@ -536,48 +641,30 @@ class Simple:
             )
         )
 
+        if self.role=="builder":
+            self.note("Click an amp or drag it to a voice. Lock EQ before switching. Save voices creates DT Live files. Nothing is sent to the amp.")
+
     def voice_grid(self, grid, fields, low):
-        for i, keys in enumerate(
-            [
-                (
-                    "gain",
-                    "bass",
-                    "mid",
-                    "treble",
-                    "presence",
-                    "vol",
-                    "cab",
-                    "top",
-                    "cls",
-                    "tube",
-                ),
-                (
-                    "verb",
-                    "enabled",
-                    "mix",
-                    "decay",
-                    "delay",
-                    "tone",
-                    "boost",
-                    "cap",
-                    "phase",
-                ),
-            ]
-        ):
+        for i,(heading,keys) in enumerate((
+            ("Preamp",("gain","bass","mid","treble","presence","vol","cab")),
+            ("Power amp",("top","cls","tube","boost","phase","cap")),
+            ("Reverb",("verb","enabled","mix","decay","delay","tone")))):
             grid.columnconfigure(i, weight=1, uniform="grid")
             grid.rowconfigure(0, weight=1)
-            pane = frame(grid)
-            pane.grid(row=0, column=i, sticky="nsew", padx=6)
-            pane.columnconfigure(1, weight=1)
-            for r, k in enumerate(keys):
-                if not self.session.can(k) or (low and k == "boost"):
+            pane = frame(grid, P, padx=8, pady=2)
+            pane.grid(row=0,column=i,sticky="nsew",padx=2)
+            pane.columnconfigure(0,weight=1)
+            label(pane,heading,16,GOLD if not low else BLUE,True).grid(row=0,column=0,sticky="ew",pady=(2,3))
+            r=0
+            for k in keys:
+                if not self.session.can(k) or (low and k=="boost"):
                     continue
-                f = m.F[k]
-                v = fields.get(k, 64 if k in EQ else None)
-                pane.rowconfigure(r, weight=1)
-                label(pane, f.label, 13, GOLD if k in EQ else DIM).grid(
-                    row=r, column=0, sticky="w", padx=(0, 6)
-                )
+                f=m.F[k]
+                v=fields.get(k,64 if k in EQ else None)
+                r+=1
+                pane.rowconfigure(r,weight=1)
+                label(pane,f.label,13,GOLD if k in EQ else DIM).grid(row=r,column=0,sticky="sw")
+                r+=1
                 if f.choices:
                     w = combo(pane, ["Keep", *f.choices], 9)
                     w.current(0 if v is None else 1 + (int(v >= 64) if f.toggle else v))
@@ -642,4 +729,6 @@ class Simple:
                     num.configure(cursor="hand2")
                     num.bind("<Button-1>", reset)
                 self.cfields[k] = w
-                w.grid(row=r, column=1, sticky="ew")
+                w.grid(row=r,column=0,sticky="ew",pady=(1,3))
+            if i==1:
+                label(pane,"Boost unavailable in Low Volume" if low and self.pid<3 else "Keep leaves the setting alone",12,DIM).grid(row=r+1,column=0,sticky="sw",pady=(3,0))

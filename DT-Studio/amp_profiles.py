@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import os, json
-import bank
+import dt_bank as bank
 from codec import check
 
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "DT Studio" / "Banks"

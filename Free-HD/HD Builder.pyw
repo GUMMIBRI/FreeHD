@@ -141,6 +141,26 @@ class Builder:
 
 if __name__=="__main__":
     import sys
+    if sys.argv[1:2]==["--test-usb-capture"]:
+        # Packaged, file-only regression check. Exit before starting the editor.
+        from prox_usb import restore, validated_body
+        if len(sys.argv)!=3:
+            raise SystemExit(2)
+        try:
+            with Path(sys.argv[2]).open("rb") as source:
+                payload=source.read(1048577)
+            if len(payload)>1048576:
+                raise ValueError("Capture too large.")
+            from capture_review import save_preset
+            from tempfile import TemporaryDirectory
+            cap=restore(payload)
+            with TemporaryDirectory() as tmp:
+                dest=Path(tmp)/"recovered.pxe"
+                if not save_preset(cap,dest) or dest.read_bytes()[40:]!=validated_body(cap):
+                    raise ValueError("Recovery verification failed.")
+        except (ValueError,OSError):
+            raise SystemExit(3)
+        raise SystemExit(0)
     from slot_editor import Editor
     root=tk.Tk()
     testing = any(x in sys.argv for x in ("--self-test","--test-import","--test-studio","--test-vetta"))
@@ -181,7 +201,21 @@ if __name__=="__main__":
         from studio import Studio
         from tempfile import TemporaryDirectory
         from model_map import read_tones
-        s=Studio(root,editor)
+        s=Studio(root,editor,offline=True)
+        root.update()
+        # Also exercise the packaged DT resources and family switch without a driver.
+        s.hub.choose("DT")
+        dt=s.hub.apps["builder"]
+        assert len(dt.products)==5 and not dt.session
+        from dt_bank import find_file
+        vaf=find_file("A25_HD_2.00.vaf")
+        if vaf:
+            s.hub.open_any(vaf)
+            assert dt.bank.pid==2 and len(dt.bank.slots)==60
+            dt.tab(5)
+            assert len(dt.library_tree.get_children())==len(dt.nam_entries)
+        s.hub.choose("Fi")
+        s.tab(0)
         root.update()
         rig=s.live.rig
         assert rig and len(rig.bank.blocks)==137
@@ -284,7 +318,9 @@ if __name__=="__main__":
         root.destroy()
     else:
         from studio import Studio
-        profile = sys.argv[1] if len(sys.argv)==2 else None
-        studio = Studio(root,editor,profile)
+        profile=next((arg for arg in sys.argv[1:] if not arg.startswith("--")),None)
+        studio=Studio(root,editor,profile,offline="--offline" in sys.argv)
+        if "--builder" in sys.argv:
+            studio.tab(1)
         root.mainloop()
 

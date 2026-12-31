@@ -170,6 +170,22 @@ class AmpTests(unittest.TestCase):
         self.assertIsNone(editor.bank)
         self.assertFalse((self.folder/"Library"/"Sources").exists())
         self.assertEqual(set(editor.quick_targets), set(MODELS))
+        dt = self.folder / "DT Studio" / "DT CFW Builder 0.4.2.exe"
+        with patch("studio_ui.APP", self.folder), patch("subprocess.Popen") as launch:
+            with patch("tkinter.messagebox.showerror") as error:
+                editor.dt_builder.invoke()
+                error.assert_called_once()
+                launch.assert_not_called()
+            dt.parent.mkdir()
+            dt.touch()
+            editor.dt_builder.invoke()
+            launch.assert_called_once_with([str(dt)], cwd=str(dt.parent))
+            newest=dt.with_name("DT CFW Builder 0.4.4.exe")
+            newest.touch()
+            editor.dt_builder.invoke()
+            launch.assert_called_with([str(newest)], cwd=str(newest.parent))
+        self.assertIsNone(editor.bank)
+        self.assertIs(editor.hd_builder,editor.browse_target)
         with patch("tkinter.filedialog.askopenfilename",return_value=""):
             editor.browse_target.invoke()
         self.assertIsNone(editor.bank)

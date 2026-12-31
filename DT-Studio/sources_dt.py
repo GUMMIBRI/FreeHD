@@ -3,7 +3,7 @@
 import os, json
 import firehawk
 from pathlib import Path
-import bank as b, amp_profiles as profiles, codec as c
+import dt_bank as b, amp_profiles as profiles, codec as c
 from codec import check
 
 P26 = "241cc72f2cf2f025b95d0eeca27683a44e407bf2c038c0e3bfcf1ff114ee2b52"

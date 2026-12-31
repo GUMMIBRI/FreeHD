@@ -4,6 +4,8 @@ from studio_widgets import *
 from workbench import labels
 from simple_ui import Simple, bank_home, EQ, no_boost
 from tkinter import simpledialog
+import nam_library
+import builder_view as bv
 
 
 def table(panel, columns):
@@ -96,9 +98,11 @@ class Drag(Simple):
         )
 
     def models_page(self):
+        if self.role=="builder":return bv.models(self)
         p = self.project
         self.csource = None
         self.which = 0
+        self.nam_entries = nam_library.entries()
         top = pack(frame(self.body, BG), fill="x", pady=(0, 8))
         self.cmode = []
         for i, title in enumerate(["Normal", "Low Volume"]):
@@ -114,7 +118,9 @@ class Drag(Simple):
             btn(top, "Next   →   Normal voices", lambda: self.stage_page(1), TEAL),
             side="right",
         )
-        pack(btn(top, "Compare files", self.compare_sources), side="right", padx=8)
+        if getattr(p,"mixed",False):
+            pack(btn(top,"Edit capture",lambda:self.edit_capture()),side="right",padx=8)
+        else:pack(btn(top, "Compare files", self.compare_sources), side="right", padx=8)
         area = pack(frame(self.body, BG), fill="both", expand=True)
         area.rowconfigure(0, weight=1)
         pages = []
@@ -131,7 +137,7 @@ class Drag(Simple):
         left, mid = pages
         tabs = pack(frame(left), fill="x", padx=6, pady=4)
         self.sources_tab = []
-        for i, title in enumerate(["All", "DT", "HD", "POD Farm", "Firehawk"]):
+        for i, title in enumerate(["All", "DT", "HD", "POD Farm", "Firehawk", "NAM"]):
             self.sources_tab.append(
                 pack(
                     btn(tabs, title, lambda n=i: self.tab(n), TEAL if i == 0 else EDGE),
@@ -142,6 +148,12 @@ class Drag(Simple):
                 )
             )
             self.sources_tab[-1].configure(padx=5)
+        if getattr(p,"mixed",False):
+            for w in self.sources_tab:w.pack_forget()
+            pack(label(tabs,"NAM library",16,TEAL,True),side="left",padx=8)
+            pack(btn(tabs,"+ Add capture",lambda:self.nam_button.invoke()),side="right")
+            for w in self.cmode:w.configure(state="disabled")
+            self.idx%=30
         self.kind = 0
         bar = pack(frame(left), fill="x", padx=8, pady=(1, 8))
         pack(label(bar, "Search", 13, DIM), side="left", padx=(0, 6))
@@ -166,7 +178,7 @@ class Drag(Simple):
         )
         self.filter.current(0)
         self.filter.bind("<<ComboboxSelected>>", lambda e: self.library())
-        self.library_tree = table(left, [("Model", 150), ("From", -78), ("Fit", -78)])
+        self.library_tree = table(left, [("Model", 150), ("From", -105), ("Fit", -78)])
         self.library_tree.bind("<<TreeviewSelect>>", self.pick_source)
         self.hint = pack(
             label(left, "", 13, DIM, justify="left", wraplength=350),
@@ -192,10 +204,14 @@ class Drag(Simple):
         )
         self.dest.bind("<<TreeviewSelect>>", self.pick_dest)
         bar = pack(frame(mid), fill="x", padx=8, pady=7)
-        pack(btn(bar, "Restore stock", lambda: self.drop(self.idx, None)), side="left")
+        pack(btn(bar, "Restore Heavy 30 slot" if getattr(p,"mixed",False) else "Restore stock", lambda: self.drop(self.idx, None)), side="left")
         pack(btn(bar, "Low Volume voices →", lambda: self.stage_page(2)), side="right")
         hook(self.library_tree, self.dest, self.drop, self.note, self.reason_for)
         self.refresh_craft()
+        if getattr(p,"mixed",False):
+            self.tab(5)
+            self.note("Place NAM captures in Normal 21, 23 or 28. Choose any of the 30 amps on the Normal page.",TEAL)
+            return
         self.note(
             p.problem
             or self.path_warning
@@ -218,7 +234,7 @@ class Drag(Simple):
             return
         win = tk.Toplevel(self.win, bg=BG)
         win.title("DT Studio  /  Compare model files")
-        win.transient(self.win)
+        win.transient(self.win.winfo_toplevel())
         win.geometry(f"850x{min(690, win.winfo_screenheight() - 95)}")
         win.minsize(795, 530)
         win.bind("<Escape>", lambda e: win.destroy())
@@ -346,13 +362,18 @@ class Drag(Simple):
         self.refresh_craft()
 
     def tab(self, i):
+        if self.role=="builder":
+            if i not in self.kinds:i=0
+            self.source_kind.current(self.kinds.index(i))
         self.kind = i
+        if i in (0, 5):
+            self.nam_entries = nam_library.entries()
         self.search.delete(0, "end")
         self.csource = None
         for j, w in enumerate(self.sources_tab):
             w.configure(bg=TEAL if i == j else EDGE, fg=DARK if i == j else FG)
         self.filter.current(0)
-        self.filter.configure(state="disabled" if i in (3, 4) else "readonly")
+        self.filter.configure(state="disabled" if i in (3, 4, 5) else "readonly")
         self.library()
         self.library_tree.yview_moveto(0)
         self.note(
@@ -362,6 +383,10 @@ class Drag(Simple):
                 "P25 is required for HD imports.",
                 "POD Farm names only. These resources have no verified DT audio conversion.",
                 "Firehawk and AMPLIFi records are for inspection. DT audio conversion is still in development.",
+                nam_library.PAUSED,
+                "Vetta and HD147 sources. Open Tone Library for compatible HD conversions.",
+                "Spider IV and Spider Valve records. DT conversion has not been verified.",
+                "Additional library sources. Choose Fits slot to check available replacements.",
             ][i]
         )
 
@@ -373,7 +398,20 @@ class Drag(Simple):
             self.idx = idx
             self.refresh_craft(False)
 
+    def edit_capture(self):
+        from dt_nam import show_lab
+        key=self.csource
+        show_lab(self,key[4:] if key and key.startswith("nam:") else None)
+
     def reason_for(self, j, code):
+        if code and code.startswith("shared:"):
+            return self.shared_rows[code][2]
+        if getattr(self.project,"mixed",False):
+            try:self.project.propose(j,code)
+            except ValueError as exc:return str(exc)
+            return ""
+        if code.startswith("nam:"):
+            return "Use Heavy 30 to place captures in Normal 21, 23 or 28." if self.pid==2 else "NAM requires the DT50 Head Heavy 30 base."
         if code.startswith("tmf:"):
             return "Inspection only. This model cannot be written to a DT bank."
         if code.startswith("farm:"):
@@ -390,6 +428,14 @@ class Drag(Simple):
         if self.page != "craft" or not self.library_tree.selection():
             return
         key = self.csource = self.library_tree.selection()[0]
+        if self.role=="builder" and key.startswith("nam:") and isinstance(self.project,bv.ws.Mixed):
+            existing=next((j for j,c in self.project.plan.items() if c==key),None)
+            if self.idx+1 not in bv.ws.mix.HOSTS:
+                host=existing if existing is not None else next((n-1 for n in bv.ws.mix.HOSTS if n-1 not in self.project.plan and n not in self.project.ids),22)
+                self.idx=host
+                if not self.dest.exists(str(host)):self.refresh_craft()
+                self.dest.selection_set(str(host))
+                self.dest.see(str(host))
         self.update_action(key)
         why = self.reason_for(self.idx, key)
         if key.startswith("tmf:"):
@@ -397,16 +443,37 @@ class Drag(Simple):
             return
         self.note(
             why
-            or "Drag onto a compatible row, double-click, or choose Place in selected slot.",
+            or "Drag onto a compatible row or click the highlighted Place button below.",
             RED if why else TEAL,
         )
 
     def update_action(self, key=None):
+        if self.role=="builder":return bv.action(self,key)
         self.place_button.configure(
             text="Place in selected slot", state="normal", command=self.place_selected
         )
         hint = "Click a model to check it. Drag a compatible model onto a slot."
-        if key and key.startswith("tmf:"):
+        if (key and key.startswith("nam:")) or (self.kind == 5 and not key):
+            from dt_nam import show_lab
+            selected = key[4:] if key else None
+            hint = "Import a capture without choosing a channel or voice."
+            if selected:
+                d = self.nam_entries[selected]
+                hint = f"{d['cab']}   /   Input {d['input_trim_db']:+g} dB   /   Output {d.get('output_trim_db',0):+g} dB"
+            if selected and getattr(self.project,"mixed",False):
+                why=self.reason_for(self.idx,key)
+                self.place_button.configure(text="Place NAM in selected slot",state="disabled" if why else "normal",command=self.place_selected)
+                self.hint.configure(text=why or hint)
+                return
+            if selected and self.pid==2:
+                self.place_button.configure(text="Open in Mixed bank",command=lambda:self.drop(self.idx,key))
+                self.hint.configure(text=hint)
+                return
+            self.place_button.configure(
+                text="Edit NAM model" if key else "Add NAM capture",
+                command=lambda: show_lab(self, selected),
+            )
+        elif key and key.startswith("tmf:"):
             item = self.tmf_entries[key[4:]]
             hint = f"{item.label}\n{item.source}  ·  {item.size:,} bytes\n{item.settings} settings  ·  {item.curves} curves  ·  {item.points} points"
             if item.stock and self.project.base:
@@ -458,6 +525,36 @@ class Drag(Simple):
         mode = self.idx // 30
         query = self.search.get().casefold().strip()
         kind = self.filter.get()
+        if getattr(p,"mixed",False):
+            if self.kind in (0,1):
+                for j in range(mode*30,mode*30+30):
+                    item=p.image.slots[j]
+                    code=f"slot:{j}"
+                    if query not in (item.name+" "+catalog.short(item)).casefold():continue
+                    if kind=="Fits slot" and self.reason_for(self.idx,code):continue
+                    origin="HD" if item.origin=="HD Pack" else "Bank"
+                    t.insert("","end",iid=code,values=(catalog.short(item),origin,"Original" if j in p.plan else f"Slot {j+1:02}"))
+            for key,d in self.nam_entries.items():
+                if self.kind not in (0,5) or mode:continue
+                p.rows.setdefault(key,d)
+                code="nam:"+key
+                if query not in " ".join(d[k] for k in ("name","family","source","cab")).casefold():continue
+                if kind=="Fits slot" and self.reason_for(self.idx,code):continue
+                slot=next((f"Slot {i+1:02}" for i,k in p.plan.items() if k==code),None)
+                t.insert("","end",iid=code,values=(nam_library.display(d,self.nam_entries),"NAM",slot or "Available"),tags=("ok" if slot else "new",))
+            if getattr(self,"host",None):self.host.append_models(self)
+            for i,k in enumerate(sorted(t.get_children(),key=lambda k:t.item(k,"values")[0].casefold())):
+                t.move(k,"",i)
+                if i%2:t.item(k,tags=(*t.item(k,"tags"),"alt"))
+            if self.csource and t.exists(self.csource):t.selection_set(self.csource)
+            else:self.csource=None
+            self.update_action(self.csource)
+            return
+        if self.kind in (0, 5) and kind != "Fits slot":
+            for key, d in self.nam_entries.items():
+                if query in " ".join(d[k] for k in ("name","family","source","cab")).casefold():
+                    t.insert("", "end", iid="nam:" + key,
+                             values=(nam_library.display(d, self.nam_entries), d["family"], "Heavy 30" if self.pid==2 else "Preview"), tags=("new",))
         entries = []
         if self.kind in (0, 1) and p.base:
             entries.extend(
@@ -533,16 +630,23 @@ class Drag(Simple):
                         values=(val, origin, "Name only"),
                         tags=("no",),
                     )
+        if getattr(self,"host",None):self.host.append_models(self)
         if self.csource and t.exists(self.csource):
             t.selection_set(self.csource)
         self.update_action(
             self.csource if self.csource and t.exists(self.csource) else None
         )
-        if not t.get_children() and (self.kind != 4 or self.tmf_entries):
+        if not t.get_children() and (self.kind != 4 or self.tmf_entries) and (self.kind != 5 or query):
             self.hint.configure(text="No results. Clear the search or choose Show all.")
         t.yview_moveto(old if not query else 0)
 
     def refresh_craft(self, redraw=True):
+        if self.role=="builder":
+            for i,w in enumerate(self.cmode):w.configure(bg=bv.MINT if i==self.idx//30 else bv.EDGE)
+            if redraw:bv.destinations(self,True)
+            if redraw or self.filter.current()==1:self.library()
+            else:self.update_action(self.csource)
+            return
         p = self.project
         for i, w in enumerate(self.cmode):
             w.configure(
@@ -555,6 +659,9 @@ class Drag(Simple):
             else ""
         )
 
+        if getattr(p,"mixed",False):
+            self.update_mixed_status()
+            self.ccount["text"]="NAM slots   21   23   28"
         if redraw:
             self.dest.delete(*self.dest.get_children())
             for j in range(30 * (self.idx // 30), 30 * (self.idx // 30 + 1)):
@@ -593,6 +700,20 @@ class Drag(Simple):
 
     def drop(self, j, key):
         p = self.project
+        if key and key.startswith("nam:") and self.pid==2 and not getattr(p,"mixed",False):
+            import mixed_workspace as ws
+            if not msg.askokcancel("Use Heavy 30?", "Open the Heavy 30 mixed project to place this capture?",parent=self.win):return
+            p=ws.open_mixed(self,step=0,empty=True)
+            if not p:return
+            self.tab(5)
+            self.library_tree.selection_set(key)
+            self.pick_source()
+            if j+1 not in ws.mix.HOSTS:
+                self.note("Select Normal 21, 23 or 28 to place the capture.",GOLD)
+                return
+        if getattr(p,"mixed",False) and j+1 in p.ids and key!=p.plan.get(j) and not self.reason_for(j,key):
+            voices=", ".join(m.voice(i) for i,n in enumerate(p.ids) if n==j+1)
+            if not msg.askokcancel("Replace assigned model?",f"Changing slot {j+1} changes {voices}. Keep their voice settings and replace the amp?",parent=self.win):return
         if key and self.reason_for(j, key):
             self.note(self.reason_for(j, key), RED)
             return

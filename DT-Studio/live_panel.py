@@ -354,7 +354,7 @@ class Panel:
         task = write_voices(s, targets, low, kind == "all")
         self.scanning = True
         win = tk.Toplevel(self.win, bg=BG)
-        win.transient(self.win)
+        win.transient(self.win.winfo_toplevel())
         win.title("DT Live   /   Saving voices")
         win.grab_set()
         status = pack(

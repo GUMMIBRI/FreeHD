@@ -4,7 +4,7 @@ from tkinter import Tk, ttk, filedialog as fd, messagebox as msg
 import tkinter as tk
 import json, sys, ctypes, time
 from pathlib import Path
-import bank as b
+import dt_bank as b
 import catalog_dt as catalog
 import live as m
 import amp_profiles as profiles

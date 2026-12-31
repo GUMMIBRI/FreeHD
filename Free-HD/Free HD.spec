@@ -1,11 +1,25 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 
+import os
+from pathlib import Path
+
+sharc = os.environ.get("FREEHD_NAM_ROOT")
+paths = [SPECPATH, '../DT-Studio']
+extra = []
+if sharc:
+    root = Path(sharc).resolve()
+    paths.append(str(root / 'tools/sharc'))
+    extra = [(str(root / 'src/sharc/nam_a2.asm'), '.'),
+             (str(root / 'LICENSE'), 'notices/hx-stomp-nam')]
+
 a = Analysis(
     ['HD Builder.pyw'],
-    pathex=[],
-    binaries=[],
-    datas=[('dt_references.json', '.'), ('prox_routes.json', '.'), ('stock_catalog.csv', '.')],
+    pathex=paths,
+    binaries=[('nam_slot/build/probe.dll','.')],
+    datas=[('dt_references.json', '.'), ('prox_routes.json', '.'), ('stock_catalog.csv', '.'),
+           ('../DT-Studio/references.json','.'),('../DT-Studio/recipes.json','.'),
+           ('../DT-Studio/notices','notices')]+extra,
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

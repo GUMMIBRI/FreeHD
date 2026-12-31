@@ -4,26 +4,35 @@
 
 # Free HD
 
-Windows editors for POD HD Pro X, POD HD500X, DT25 and DT50. The Live Editor and CFW Builder are two tabs in Free HD. DT Live and DT CFW Builder run separately.
+Edit POD HD presets and build HD or DT firmware in one Windows app. For DT25 and DT50, open **CFW Builder → DT** and choose **DT Live** to edit voices. The older standalone apps are still available below.
 
 **Free HD does not unlock HD Model Packs.** Free HD can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
 
 | Download for Windows x64 | Start here if you want to… |
 | --- | --- |
-| [**Free HD**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/Free-HD.exe) | Edit POD presets, route effects and cabinets, or build a custom HD firmware file. |
+| [**Free HD 0.5.1 Preview**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.5.1-preview.1/Free-HD.exe) | Edit HD presets, build HD or DT firmware, and browse your local Tone Library. |
 | [**DT Live 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/DT-Live.exe) | See both DT banks, edit voices over MIDI, or recall your saved EQ. |
 | [**DT CFW Builder 0.4.0**](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/DT-CFW-Builder.exe) | Choose DT models, prepare voice assignments and export a firmware file with its model list. |
 
-[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.4.0-preview.10) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.4.0-preview.10/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
+[Release notes](https://github.com/GUMMIBRI/FreeHD/releases/tag/v0.5.1-preview.1) · [SHA-256 checksums](https://github.com/GUMMIBRI/FreeHD/releases/download/v0.5.1-preview.1/SHA256SUMS.txt) · [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)
 
 **Experimental preview.** You supply your own files. No firmware, model payloads, third-party editors or personal presets are included. These unsigned apps run without installing Python. Hardware acceptance, on-device labels and audio have not been verified for this release. Keep your originals. Do not flash experimental exports.
 
-## New in Preview 10
+## Start with 0.5.1
 
-Open **Tone Workshop** to browse amps, preamps, cabs and effects from your files. Identical copies share one entry. **Details** shows which devices supplied each version. Click a column to sort by name, size or device family.
+- **Using Monkey, HD Edit, or ASIO?** Keep the Line 6 driver. You can edit files offline and save presets with Free HD. The installer for the experimental USB driver is excluded.
+- **Already using WinUSB on a Pro X?** Open the matching HD firmware. Click **Receive POD** in Live Editor to display the active setlist, slot, amp and effects. **Back to local setlist** brings back your draft. **Follow POD** listens for changes and pauses when you edit. Preset reads no longer run on a timer. USB edits stay on the computer.
+- **Building a bank?** Pick **HD** for Pro X or HD500X and try **Auto-place amps** to preview compatible slots. Pick **DT** for DT25 or DT50. **Fi** adds Firehawk and AMPLIFi sources to the library.
+- **Working with NAM?** The preview includes the library and offline level tools. The PC plug-in, external SHARC tools and native DT50 NAM export are outside this Windows download. See the [source build notes](Free-HD/README.md#building-on-windows).
+
+One Pro X returned a live preset during development. The new Follow behavior has only been tested with simulated USB traffic. See the [USB guide](Free-HD/README.md#free-hd-usb-preview) before testing.
+
+## Tone Library
+
+Open **Tone Library** to browse amps, preamps, cabs and effects from your files. Identical copies share one entry. **Details** shows which devices supplied each version. Click a column to sort by name, size or device family.
 
 1. Open your target firmware in **CFW Builder** and add your source files.
-2. In **Tone Workshop**, check **Hide unsupported** and choose **Fits target** to find candidates for your draft.
+2. In **Tone Library**, check **Hide unsupported** and choose **Fits target** to find candidates for your draft.
 3. Choose a copy and a slot, then select **Replace in draft**. Use **Check firmware** before saving a separate copy. Keep your existing Library folder when updating.
 
 **Experimental** conversions can sound different or distort, especially preamps. **Catalog only** means the editor has a name without usable model data. The local audio measurement prototype is excluded from this release. [Workshop guide](Free-HD/README.md)
@@ -51,7 +60,7 @@ A hardware tester heard Mississippi Criminal, HD147 Insane, Chunk Chunk and Line
 * **Find Firehawk and AMPLIFi TT amps.** In CFW Builder, select **Vetta / TMF** to see detected files or browse for your own. The Pro X importer supports 83 shared legacy amp entries. Another 29 Firehawk entries use matching models from a stock POD image.
 * **See the saved setlist names.** Live Editor reads the eight default names in the firmware, including L6LINK <-> DT, User 1 and User 2. Open a bundle to use the names you saved on your POD.
 
-[Read the Pro X compatibility and storage notes](Free-HD/FIREHAWK.md) before experimenting. Some preamp changes move several model records. The preview shows how many. DT Live and DT CFW Builder are unchanged from preview 2.
+[Read the Pro X compatibility and storage notes](Free-HD/FIREHAWK.md) before experimenting. Some preamp changes move several model records. The preview shows how many. The separate DT downloads are from Preview 10.
 
 ## Free HD · Live Editor
 
@@ -83,7 +92,7 @@ Pick a voice in either row to see the amp, EQ, power and reverb controls. Confir
 2. In DT Live, open the matching DT firmware and choose **Models 30 + 30 → Load labels**. The app checks the bank and all 60 model fingerprints before filling unknown labels.
 3. In Free HD, choose **DT models 30+30 → Open DT file** to view that list alongside a POD project. **Use this list** remembers a local reference. It does not detect or change what is installed on an amp.
 
-Free HD works with the HD Pro X and HD500X 2.62 layouts. Its grid edits local files. **Live USB** uses your separately installed Line 6 Edit for transfers. DT Studio targets DT25 and DT50 firmware 2.00. DT Live can send real MIDI edits when connected.
+Free HD works with the HD Pro X and HD500X 2.62 layouts. Its grid edits local files. For POD transfers with the Line 6 driver, save your file and open it separately in Line 6 Edit. DT Studio targets DT25 and DT50 firmware 2.00. DT Live can send real MIDI edits when connected.
 
 ## Guides and source
 

@@ -67,7 +67,7 @@ The original P25 HD500X 2.62 file supplies supported HD imports. P26 HD Pro X 2.
 
 ## Build and test
 
-Use Python 3.11 with Tk on Windows. In a fresh checkout run the following commands.
+Use Python 3.11 with Tk and an x64 Visual Studio developer shell. Run `..\Free-HD\nam_slot\probe.cmd` from DT-Studio before building the standalone apps. See the [shared build guide](../Free-HD/README.md#building-on-windows) for optional NAM dependencies.
 
 ```powershell
 python -m venv .venv

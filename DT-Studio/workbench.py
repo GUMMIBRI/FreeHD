@@ -1,9 +1,9 @@
 """Offline amp selection and per-slot defaults, independent of active MIDI state."""
 
 import json, os
-import dt_models
+import dt_names as dt_models
 from pathlib import Path
-import bank as b, live as m, amp_profiles as profiles, catalog_dt as catalog
+import dt_bank as b, live as m, amp_profiles as profiles, catalog_dt as catalog
 from codec import check
 
 

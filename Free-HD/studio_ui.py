@@ -1,7 +1,7 @@
 """Shared Windows controls and the two-column amp workspace."""
 import tkinter as tk
 from tkinter import font, ttk
-from bank import PRE
+from bank import PRE, APP
 from stock import MODELS
 
 BG, PANEL, ROW, EDGE = "#121519", "#21252a", "#292e34", "#373e46"
@@ -113,6 +113,25 @@ def brand(parent):
     label(parent,"Free HD",INK,17,True).pack(side="left")
 
 
+def dt_builder_version():
+    return "0.4.4" if (APP/"DT Studio"/"DT CFW Builder 0.4.4.exe").is_file() else "0.4.2"
+
+
+def open_dt_builder(e):
+    if hasattr(e,"hub"):
+        return e.hub.choose("DT")
+    """Keep the HD draft intact while the standalone DT builder owns VAF files."""
+    import subprocess
+    from tkinter import messagebox
+    exe = APP / "DT Studio" / f"DT CFW Builder {dt_builder_version()}.exe"
+    try:
+        if not exe.is_file():
+            raise FileNotFoundError("DT CFW Builder is missing. Expected file\n" + str(exe))
+        return subprocess.Popen([str(exe)], cwd=str(exe.parent))
+    except OSError as exc:
+        messagebox.showerror("Couldn’t open DT Builder", str(exc), parent=e.root)
+
+
 def welcome(e):
     """Let the owner choose a file before opening or caching an editing target."""
     e.root.title("Free HD   •   Choose target firmware")
@@ -123,18 +142,27 @@ def welcome(e):
     heading = tk.Frame(card,bg=PANEL)
     heading.pack(fill="x")
     brand(heading)
-    label(heading,"HD Pro X   /   HD500X",SOFT,11).pack(side="right")
-    label(card,"Which firmware do you want to edit?",INK,19,True).pack(fill="x",pady=(22,3))
+    label(heading,"CFW Builder",SOFT,11).pack(side="right")
+    label(card,"Choose your POD HD firmware",INK,19,True).pack(fill="x",pady=(16,10))
+    choice = tk.Frame(card,bg=PANEL)
+    choice.pack(fill="x",pady=(0,15))
+    e.hd_builder = button(choice,"HD   ·   Open Pro X / 500X…",e.open_firmware,True)
+    e.hd_builder.pack(side="left",padx=(0,10))
+    e.dt_builder = button(choice,"DT   ·   Open DT25 / DT50",lambda:open_dt_builder(e))
+    e.dt_builder.pack(side="left")
+    e.dt_builder.pack_forget()
+    label(choice,"HD Pro X   /   HD500X     •     Firmware 2.62",SOFT,10).pack(side="left",padx=14)
+    tk.Frame(card,height=1,bg=EDGE).pack(fill="x",pady=(0,12))
+    label(card,"POD HD firmware",INK,12,True).pack(fill="x",pady=(0,3))
     e.library_status = label(card,"Opening a target also saves a copy in your library." if e.store else
                                 "Open your target first. Then choose amps, effects and cabinets.",SOFT,11)
     e.library_status.pack(fill="x")
     actions = tk.Frame(card,bg=PANEL)
     actions.pack(fill="x",pady=(16,22))
-    e.browse_target = button(actions,"Open target firmware…",e.open_firmware,True)
-    e.browse_target.pack(side="left")
+    e.browse_target = e.hd_builder
     if e.store:
         saved = button(actions,"My firmware",lambda:e.target_menu(saved))
-        saved.pack(side="left",padx=8)
+        saved.pack(side="left",padx=(0,8))
         button(actions,"+ Add to library…",e.add_firmware).pack(side="left")
     e.browse_target.focus_set()
     e.quick_targets = {}
@@ -152,7 +180,10 @@ def welcome(e):
         e.quick_targets[model] = btn
         label(row,f"{MODELS[model][0]}    {name}",INK,11,True).pack(fill="x")
         label(row,str(path.parent),SOFT,9).pack(fill="x")
-    label(card,"Offline preview   •   Check your draft before export. Hardware acceptance is untested.",SOFT,10).pack(fill="x",pady=(16,0))
+    legacy=tk.Frame(card,bg=PANEL)
+    legacy.pack(fill="x",pady=(16,0))
+    label(legacy,"HD Desktop, HD300, HD400, HD500 and HD Pro   ·   File inspection only",SOFT,10).pack(side="left")
+    button(legacy,"Inspect…",e.open_firmware).pack(side="right")
 
 
 def setup(e):
@@ -205,6 +236,8 @@ def setup(e):
     target.pack(fill="x",pady=(11,0))
     switch = tk.Frame(target,bg=BG)
     switch.pack(side="right",padx=(10,0))
+    e.place_btn = button(target,"Auto-place amps",e.auto_place,True)
+    e.place_btn.pack(side="right",padx=5)
     e.devices = {m:button(switch,m,lambda m=m:e.select(m)) for m in MODELS}
     for btn in e.devices.values():
         btn.pack(side="left",padx=(5,0))
@@ -293,8 +326,11 @@ def setup(e):
     e.farm_btn.pack(side="right",padx=5)
     e.tmf_btn = button(b,"Vetta / TMF",e.tmf_menu)
     e.tmf_btn.pack(side="right")
+    import nam_lab
+    e.nam_lab_btn = button(b,"NAM Lab",lambda:nam_lab.show(e),True)
+    e.nam_lab_btn.pack(side="left",padx=(0,6))
     def source_width(event):
-        width=e.tmf_btn.winfo_reqwidth()+e.farm_btn.winfo_reqwidth()+e.source_btn.winfo_reqwidth()+20
+        width=e.tmf_btn.winfo_reqwidth()+e.farm_btn.winfo_reqwidth()+e.source_btn.winfo_reqwidth()+e.nam_lab_btn.winfo_reqwidth()+26
         if event.width>=width+heading.winfo_reqwidth():
             heading.pack(side="left")
         else:

@@ -1,12 +1,19 @@
 """Build the two portable Windows apps from this checkout."""
 
 from pathlib import Path
-import hashlib, sys, subprocess
+import hashlib, sys, subprocess, os
 
 root = Path(__file__).resolve().parent
 if __name__ == "__main__":
     dist = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / "dist"
     sums = []
+    sharc = os.environ.get("FREEHD_NAM_ROOT")
+    extra = []
+    if sharc:
+        dep = Path(sharc).resolve()
+        extra = ["--paths", str(dep / "tools/sharc"),
+                 "--add-data", str(dep / "src/sharc/nam_a2.asm") + ":.",
+                 "--add-data", str(dep / "LICENSE") + ":notices/hx-stomp-nam"]
     for name in ("DT-Live", "DT-CFW-Builder"):
         subprocess.run(
             [
@@ -14,6 +21,9 @@ if __name__ == "__main__":
                 "-m",
                 "PyInstaller",
                 "--clean",
+                "--paths", str(root.parent / "Free-HD"),
+                *(["--add-binary", "../Free-HD/nam_slot/build/probe.dll:.", *extra]
+                  if name=="DT-CFW-Builder" else []),
                 "--noconfirm",
                 "--onefile",
                 "--distpath",

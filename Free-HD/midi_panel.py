@@ -53,16 +53,19 @@ def midi(live):
     available=ports()
     device=chooser("Output",[f"{i+1}   {n}" for i,n in available])
     channel=chooser("MIDI channel",tuple(range(1,17)),0)
-    kind=chooser("Message",("Program change","Control change","DT topology, class & tubes"),0)
+    kind=chooser("Message",("Program change","Control change"),0)
     number=chooser("Program / CC",tuple(range(128)),live.rig.index%64)
     value=chooser("CC value",tuple(range(128)),0)
-    side=chooser("Preset source",("Amp A","Amp B"),int(live.active in (1,3)))
-    target=chooser("DT destination",("Channel A","Channel B"),0)
+    def dt():
+        import dt_panel
+        win.destroy()
+        dt_panel.review(live,int(live.active in (1,3)))
+    button(win,"DT MIDI and power settings…",dt).pack(anchor="w",pady=5)
     warn=label(win,"Check output and volume before sending. Messages can change the sound immediately.",AMBER,10,wraplength=420,justify="left")
     warn.pack(fill="x",pady=10)
     def update(*args):
         k=kind.current()
-        for control,enabled in [(number,k<2),(value,k==1),(side,k==2),(target,k==2)]:
+        for control,enabled in [(number,k<2),(value,k==1)]:
             control.config(state="readonly" if enabled else "disabled")
     kind.bind("<<ComboboxSelected>>",update)
     update()
@@ -71,14 +74,7 @@ def midi(live):
             require(device.current()>=0,"Select the physical MIDI output first.")
             ch=channel.current()+1
             k=kind.current()
-            if k<2:
-                words=[packet(ch,number.current(),value.current() if k else None)]
-            else:
-                p=3116+8*side.current()
-                settings=live.rig.data[p:p+3]
-                require(settings[0]<4 and all(x in (0,127) for x in settings[1:]),"Unknown DT options.")
-                cc=((77,73,75),(114,115,116))[target.current()]
-                words=[packet(ch,n,v) for n,v in zip(cc,settings)]
+            words=[packet(ch,number.current(),value.current() if k else None)]
             send(available[device.current()],words)
             warn.config(text="Sent to "+device.get()+". Device response is unverified.")
         except (ValueError,OSError) as exc:

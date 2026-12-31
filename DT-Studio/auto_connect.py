@@ -5,7 +5,7 @@ from pathlib import Path
 from tkinter import BooleanVar, Checkbutton
 
 import amp_profiles as profiles
-import bank
+import dt_bank as bank
 import live as midi
 from studio_widgets import DEEP, FG, GOLD, TEAL, btn, font, frame, label, pack
 from workbench import atomic
@@ -97,11 +97,11 @@ class AutoConnect:
         self.detect_button = pack(
             btn(row, "Find my amp", self.find_amp, TEAL), side="left"
         )
-        self.start_var = BooleanVar(self.win, value=self.start_enabled())
+        self.start_var = BooleanVar(self.win, value=(not self.host.dt_paused if getattr(self,"host",None) else self.start_enabled()))
         pack(
             Checkbutton(
                 row,
-                text="Connect on startup",
+                text="Auto-connect" if getattr(self,"host",None) else "Connect on startup",
                 variable=self.start_var,
                 command=self.toggle_start,
                 bg=row["bg"],
@@ -114,6 +114,9 @@ class AutoConnect:
             side="left",
             padx=12,
         )
+        if getattr(self,"host",None):
+            pack(label(row,"Read A + B first. Live writes start off.",13,TEAL),side="left")
+            return
         self.live_var = BooleanVar(self.win, value=live_preference())
         pack(
             Checkbutton(
@@ -142,6 +145,10 @@ class AutoConnect:
         )
 
     def toggle_start(self):
+        if getattr(self,"host",None):
+            self.host.dt_paused=not self.start_var.get()
+            self.note("Auto-connect is on for this session." if self.start_var.get() else "Automatic reads paused.")
+            return
         names = None
         if self.start_var.get():
             if self.session and self.session.tx and self.session.match:
@@ -347,7 +354,7 @@ class AutoConnect:
         if self.retry_read(s):
             return
         self.follow_read = False
-        enable = self.auto_live_pending and live_preference()
+        enable = self.auto_live_pending and live_preference() and not getattr(self,"host",None)
         self.auto_live_pending = False
         if not has_selection(s):
             self.note("Partial MIDI reply. Check both cables and try Read A + B.", GOLD)

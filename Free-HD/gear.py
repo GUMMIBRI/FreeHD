@@ -1,5 +1,6 @@
 """Original Tk rack controls and patch-grid artwork."""
 import math
+import re
 import tkinter as tk
 from rig_data import offset,LANES,EMPTY,LOOP
 from studio_ui import BG,INK,SOFT,PANEL,MINT,AMBER,FONT
@@ -43,12 +44,29 @@ def pedal(c,x,y,group,name,on):
         rect(c,x-21,y+3,42,59,"#1c2228","#43494f")
         lettering(c,x,y+32,"+",20,"#88939c","normal")
         return
+    if group in (11,12):
+        # Expression pedals have a treadle instead of a stomp switch.
+        rect(c,x-17,y+4,36,60,"#0b0d10")
+        rect(c,x-17,y,34,60,"#8c939c" if group==11 else "#3e4851","#c2c2b9")
+        rect(c,x-14,y+3,28,51,"#14181d","#252931")
+        for a in range(6,53,4):
+            c.create_line(x-12,y+a,x+12,y+a,fill="#475058")
+        rect(c,x-14,y+20,28,15,"#202733")
+        lettering(c,x,y+27,title,9,INK)
+        disc(c,x,y+57,2,"#ffda63" if on else "#292524")
+        return
     rect(c,x-21,y+5,46,60,"#0c0e11")
     rect(c,x-26,y+32,52,7,"#b0aba2","#171717")
     rect(c,x-22,y,44,61,shade(tint,-25),"#111419")
     rect(c,x-21,y+1,42,56,tint,shade(tint,47))
-    for a in (-12,0,12):
-        dial(c,x+a,y+10,4,.52+a/58)
+    if group==17:
+        for j,n in enumerate((12,9,6,11,7)):
+            dx=x-14+j*7
+            rect(c,dx-1,y+4,2,12,"#152635")
+            rect(c,dx-2,y+n,5,2,"#e1edf7")
+    else:
+        for a in (-12,0,12):
+            dial(c,x+a,y+10,4,.52+a/58)
     lettering(c,x,y+24,title,10,"white")
     rect(c,x-17,y+32,34,21,shade(tint,-31),shade(tint,42))
     for v in range(35,52,4):
@@ -59,13 +77,23 @@ def pedal(c,x,y,group,name,on):
     disc(c,x+14,y+32,3,"#ffda63" if on else "#422c23","#492616")
 
 def head(c,x,y,w,channel,name,on):
+    if name=="No amp":
+        rect(c,x,y,w,61,"#1c2125","#51565b")
+        lettering(c,x+w/2,y+30,"+ AMP",11,"#c1c9ce")
+        return
+    model=name.casefold()
+    panel,rim="#bba077","#e6c98e"
+    if any(v in model for v in ("deity","panama","insane","criminal","angel","uber","tread","p-ball","octone")):
+        panel,rim="#848c93","#c7cbd0"
+    elif any(v in model for v in ("tweed","fawn","class a","gibtone")):
+        panel,rim="#b57a46","#ffc689"
     rect(c,x+2,y+4,w,62,"#0e0f11")
     rect(c,x,y,w,62,"#191919","#64605b")
     rect(c,x+5,y+6,w-10,27,"#272629","#8e8063")
     for yy in range(8,33,3):
         c.create_line(x+6,y+yy,x+w-5,y+yy,fill="#1a1b1c")
     lettering(c,x+w/2,y+19,name,12 if len(name)<=w/6.6 else 10,"#fff0ca")
-    rect(c,x+6,y+36,w-12,20,"#bba077","#e6c98e")
+    rect(c,x+6,y+36,w-12,20,panel,rim)
     lettering(c,x+18,y+46,channel,12,"#211e18")
     for n in range(6):
         dial(c,x+36+(w-68)*n/5,y+46,5,.38+.06*n)
@@ -74,21 +102,30 @@ def head(c,x,y,w,channel,name,on):
         screw(c,x+a,y+3)
         screw(c,x+a,y+59)
 
-def cabinet(c,x,y,w,name):
+def cabinet(c,x,y,w,name,full_name):
     rect(c,x+2,y+4,w,62,"#090a0b")
     rect(c,x,y,w,62,"#19181a","#837c6e")
     rect(c,x+5,y+5,w-10,52,"#332f2c","#a39b87")
-    for a in (-1,1):
-        for b in (17,44):
-            disc(c,x+w/2+a*w*.22,y+b,11,"#1a1a1c","#4e4843")
-            disc(c,x+w/2+a*w*.22,y+b,5,"#292725")
+    count=speaker_count(full_name)
+    cols,rows=min(2,count),max(1,count//2)
+    radius=min((w-12)/(cols*2)-2,24/rows-1,19)
+    for a in range(cols):
+        for b in range(rows):
+            dx=x+w/2+(a-(cols-1)/2)*(w-10)*.49
+            dy=y+31+(b-(rows-1)/2)*49/rows
+            disc(c,dx,dy,radius,"#161719","#595650")
+            disc(c,dx,dy,radius*.45,"#26272b")
     for yy in range(8,57,4):
         c.create_line(x+6,y+yy,x+w-5,y+yy,fill="#403c36")
     for xx in range(7,int(w)-5,5):
         c.create_line(x+xx,y+6,x+xx,y+57,fill="#342f2b")
     rect(c,x+w/2-13,y+7,26,10,"#b49d75")
-    lettering(c,x+w/2,y+12,"HD",9,"#1f1f1f")
+    lettering(c,x+w/2,y+12,str(count)+"×",9,"#1f1f1f")
     lettering(c,x+w/2,y+77,name,10,"#efe6d5")
+
+def speaker_count(name):
+    code=re.match(r"([1248])(?:x|×)?(?:8|10|12|15|18)\b",name,re.I)
+    return int(code[1]) if code else 1
 
 class Grid(tk.Canvas):
     """Draw paths from the routing in the tone, rather than a fixed pedal order."""
@@ -156,6 +193,7 @@ class Grid(tk.Canvas):
 
     def draw(self):
         self.delete("all")
+        self.art_photos=[]
         self.boxes.clear()
         self.targets.clear()
         r=self.live.rig
@@ -202,7 +240,11 @@ class Grid(tk.Canvas):
             title=r.name(i)
             if len(title)*5.5>aw-10:
                 title=title[:max(5,int((aw-16)/5.5))]+"…"
-            head(self,hx+3,y-36,aw-6,"AB"[i],title,on)
+            if self.live.art.draw(self,"amp",r.name(i),hx+aw/2,y-10,aw-9,60):
+                lettering(self,hx+aw/2,y+25,title,11,INK if on else SOFT)
+                disc(self,hx+9,y-34,3,"#ffbd56" if on else "#555960")
+            else:
+                head(self,hx+3,y-36,aw-6,"AB"[i],title,on)
             kind="PRE " if r.preamp(r.code(i)) else "AMP "
             lettering(self,hx+aw/2,y+40,kind+"AB"[i]+("  •  OFF" if not on else ""),11,"#f6c988")
             if r.cabs_off or r.code(i+2)==EMPTY[i+2]:
@@ -212,7 +254,11 @@ class Grid(tk.Canvas):
             else:
                 cabname=r.name(i+2)
                 limit=int((cw-4)/5.6)
-                cabinet(self,cx+3,y-36,cw-6,cabname if len(cabname)<=limit else cabname[:limit-1]+"…")
+                short=cabname if len(cabname)<=limit else cabname[:limit-1]+"…"
+                if self.live.art.draw(self,"cab",cabname,cx+cw/2,y-5,cw-8,69):
+                    lettering(self,cx+cw/2,y+40,short,10,"#efe6d5")
+                else:
+                    cabinet(self,cx+3,y-36,cw-6,short,cabname)
         for lane,items in enumerate(lanes):
             y=(103,51,156,51,156,103)[lane]
             start=(21,left+5,left+5,right-5-pitch*len(items),right-5-pitch*len(items),right+9)[lane]
@@ -222,7 +268,9 @@ class Grid(tk.Canvas):
                 on=r.data[offset(i)+8]==1
                 loop=r.code(i)==LOOP
                 self.boxes[i]=(x-pitch/2+1,y-46,x+pitch/2-1,y+55)
-                if loop:
+                if self.live.art.draw(self,"fx",name,x,y-5,min(pitch-7,72),60):
+                    disc(self,x+min(22,pitch/2-6),y+19,3,"#ffcf6a" if on else "#484953","#15191a")
+                elif loop:
                     rect(self,x-21,y-34,42,60,"#216457","#90dac2")
                     for k in (-9,10):
                         disc(self,x+k,y-22,6,"#151919","#dee4e1")

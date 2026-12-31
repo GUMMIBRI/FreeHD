@@ -16,6 +16,7 @@ from tmf_names import NATIVE, VERSIONS
 from firmware import inspect_file
 from model_map import models, read_tones, preset_rows
 from stock import MODELS
+from setup_sources import ARCHIVES
 
 from studio_ui import BG, PANEL, EDGE, INK, SOFT, AMBER, MINT, DARK, FONT, label, button, tree, setup, welcome
 
@@ -178,6 +179,8 @@ class Editor:
             menu.add_command(label="Open saved firmware…",command=lambda:self.target_menu(self.more))
             menu.add_command(label="Open library folder",command=self.folder)
         menu.add_command(label="Open target firmware…",command=self.open_firmware, accelerator="Ctrl+O")
+        from studio_ui import open_dt_builder
+        menu.add_command(label="Open DT Builder…",command=lambda:open_dt_builder(self))
         menu.add_command(label="Open project…",command=self.load)
         menu.add_command(label="Save project…",command=self.save, accelerator="Ctrl+S")
         menu.add_separator()
@@ -209,7 +212,9 @@ class Editor:
                 return
             self.start_page.destroy()
             self.start_page = None
-        self.workspace.pack(fill="both",expand=True)
+        if hasattr(self,"hub"):
+            self.hub.choose("HD")
+        else:self.workspace.pack(fill="both",expand=True)
         self.drag = None
         self.slots.selection_remove(*self.slots.selection())
         self.donors.selection_remove(*self.donors.selection())
@@ -354,9 +359,47 @@ class Editor:
         finally:
             menu.grab_release()
 
+    def add_setup(self,path):
+        from tempfile import TemporaryDirectory
+        from gear_art import Bundle
+        from setup_sources import model_packages
+        from model_archive import Archive,package_rows
+        from catalogs import packages
+        from firmware import read_image
+        art=getattr(self,"artwork",None)
+        try:bundle=Bundle(path)
+        except ValueError:
+            if path.suffix.lower()==".imb":raise
+        else:
+            if art is None:raise ValueError("Open Live Editor to use HD Edit artwork.")
+            art.path=bundle.path
+            art.bundle=bundle
+            art.choose(True)
+            return "HD Edit pictures enabled in Live Editor. Keep the source file in place."
+        if not self.store:raise ValueError("Installer import requires a local library.")
+        with TemporaryDirectory() as d:
+            folder=Path(d)
+            source=model_packages(path,folder)
+            archive=Archive(self.store.root)
+            count=0
+            has_amps=False
+            for f in packages(folder):
+                raw=read_image(f)
+                family="GearBox" if f.suffix.lower()==".ast" else "POD Farm"
+                rows=[(kind,name,f"{f.stem} • {code:08X}",data) for code,kind,name,data in package_rows(raw)]
+                has_amps |= any(row[0]=="Amp" for row in rows)
+                count+=archive.add(family,f.name,hashlib.sha256(raw).hexdigest(),rows)
+            if has_amps:
+                self.accept_farm(farm_catalog(folder),from_setup=True)
+            if art and "GearBox" in source:
+                art.gearbox=path
+                art.faces=None
+                art.save()
+            return f"{source}  /  {count} model records read. See Tone Workshop for availability."
+
     def add_firmware(self,paths=None):
-        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add firmware to your local library",
-                    filetypes=[("Firmware", "*.phf *.offline *.free *.tmf *.syx *.vaf *.xtf"), ("All files", "*")])
+        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add firmware or a Line 6 installer",
+                    filetypes=[("Firmware and installers", "*.phf *.offline *.free *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"), ("All files", "*")])
         failures = []
         if not paths:
             return
@@ -367,6 +410,12 @@ class Editor:
         for name in sorted(paths,key=lambda n:Path(n).suffix.lower()==".syx"):
             path = Path(name)
             try:
+                if path.suffix.lower() in (*ARCHIVES,".imb"):
+                    note=self.add_setup(path)
+                    if self.start_page is not None and hasattr(self,"library_status"):
+                        self.library_status.config(text=note)
+                    self.notify(note,MINT)
+                    continue
                 if path.suffix.lower() in (".vaf",".xtf"):
                     if not self.store:
                         raise ValueError("DT and XT references need a local library.")
@@ -443,6 +492,9 @@ class Editor:
                 item = farm_catalog(Path(folder))
             except (ValueError,OSError) as exc:
                 return messagebox.showerror("POD Farm folder",str(exc),parent=self.root)
+        self.accept_farm(item)
+
+    def accept_farm(self,item,from_setup=False):
         companion = next((v.library for v in reversed(list(self.inputs.values()))
                           if isinstance(v,Catalog) and v.library and v.title.startswith(("Firehawk","AMPLIFi"))),None)
         if companion is None:
@@ -455,7 +507,7 @@ class Editor:
                         continue
         if companion:
             item = paired(item,companion)
-        item = self.cache(item)
+        item = self.store.snapshot(item) if from_setup else self.cache(item)
         if item.library:
             for bank in self.banks.values():
                 bank.add_source(item.library)
@@ -497,6 +549,10 @@ class Editor:
         from firmware_review import show
         if self.bank:
             return show(self)
+
+    def auto_place(self):
+        from placement_ui import show
+        return show(self)
 
     def show_panel(self):
         from model_tools import Panel
@@ -644,6 +700,10 @@ class Editor:
             self.names_btn.pack(side="right",before=self.source_picker)
         self.fit_btn.pack(side="right",before=self.source_picker)
         query = self.query.get().casefold().strip()
+        if query in {"nam",".nam","nam lab"}:
+            self.source_count.config(text="Open NAM Lab above")
+            self.preview_amp()
+            return
         target = self.slot+self.suffix
         sources = self.source_choices if combined else self.picker_groups[self.source_picker.current()]
         rows = [r for source in sources for r in collect(self,source)]
@@ -732,6 +792,10 @@ class Editor:
         if not self.assign_btn.winfo_manager():
             self.assign_btn.pack(side="right", before=self.revert_btn)
         self.suggestion = None
+        if self.query.get().casefold().strip() in {"nam",".nam","nam lab"}:
+            self.preview.config(text="NAM Lab    /    24-bit simulator model",fg=MINT)
+            self.capacity.config(text="Click NAM Lab above. For the PC plug-in, use NAM Slot in Live Editor.",fg=SOFT)
+            return
         row = self.donor_rows.get(selected[0]) if selected else None
         origin = row.origin if row else None
         if row and self.source == ALL:
@@ -1190,6 +1254,7 @@ class Editor:
                                               parent=self.root):
             return
         self.root.destroy()
+        return True
 
 
 class ModelWindow:

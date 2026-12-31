@@ -14,7 +14,8 @@ EMPTY=(0x7ffff,0x7ffff,0x107ffff,0x107ffff)+(0x20dffff,)*8
 LANES=("Before split","Before A","Before B","After A","After B","After mixer")
 MIC=("57 On Axis","57 Off Axis","409 Dynamic","421 Dynamic","4038 Ribbon","121 Ribbon","67 Condenser","87 Condenser")
 AMP={0:"Bass",1:"Mid",2:"Treble",3:"Drive",4:"Presence",5:"Ch Vol",7:"Sag",8:"Hum",9:"Bias",10:"Bias X",11:"Master"}
-DT=(("Topology",("I","II","III","IV"),(0,1,2,3)),("Class",("A","A/B"),(0,127)),("Tubes",("Triode","Pentode"),(0,127)))
+import dt_power
+from dt_power import DT
 CABS=("Low cut","Resonance","Thump","Decay")
 FX_START=1064
 LOOP=0x02080000
@@ -114,6 +115,9 @@ class Rig:
         require(tones,"This image has no compatible presets. Open a complete HD firmware file.")
         self.tones,self.headers,self.groups,self.labels=tones,headers_out,groups,labels
         self.original=list(tones)
+        self.dt_rows,self.dt_warning=dt_power.read(path,raw if path else b"",len(parsed) if path else len(tones))
+        self.dt_rows.extend([dt_power.CLEAR]*(len(tones)-len(self.dt_rows)))
+        self.dt_original=self.dt_rows.copy()
         self.path=Path(path) if path else None
         self.index=0
         self.history.clear()
@@ -157,17 +161,32 @@ class Rig:
         # Duplicated display names can refer to different data. Let the user choose.
         return None
 
-    def change(self,data):
+    def dirty(self,index=None):
+        if index is None:
+            return self.original!=self.tones or self.dt_original!=self.dt_rows
+        return self.original[index]!=self.tones[index] or self.dt_original[index]!=self.dt_rows[index]
+
+    def set_dt(self,side,field,value):
+        require(side in (0,1) and field in range(4),"Invalid DT field.")
+        rows=[list(path) for path in self.dt_rows[self.index]]
+        rows[side][field]=value
+        self.change(self.data,rows)
+
+    def change(self,data,dt=None):
         require(len(data)==4096,"Wrong tone size.")
         data=bytes(data)
-        if data!=self.data:
-            self.history.append((self.index,self.data))
+        old=self.dt_rows[self.index]
+        dt=old if dt is None else dt_power.validate(dt)
+        if data!=self.data or dt!=old:
+            self.history.append((self.index,self.data,old))
             self.tones[self.index]=data
+            self.dt_rows[self.index]=dt
 
     def undo(self):
         if self.history:
-            self.index,old=self.history.pop()
+            self.index,old,dt=self.history.pop()
             self.tones[self.index]=old
+            self.dt_rows[self.index]=dt
 
     def find_loop(self):
         return next((i for i in self.order() if self.code(i)==LOOP),None)
@@ -369,10 +388,16 @@ class Rig:
                     pos=start+offset(i)
                     require(word(payload,pos)==EMPTY[i] and payload[pos+8]==payload[pos+11]==0,
                             "Could not verify both cabinet bypasses.")
-        if not write_files({path:payload},approve):
+        files={path:payload}
+        extra=dt_power.companion(path)
+        rows=[self.dt_rows[j] for j in indices]
+        if any(v!=dt_power.CLEAR for v in rows) or extra.exists():
+            files[extra]=dt_power.encode(payload,rows)
+        if not write_files(files,approve):
             return False
         require(path.read_bytes()==payload,"Saved file did not verify.")
         for j in indices:
+            self.dt_original[j]=self.dt_rows[j]
             if self.cabs_off:
                 # Do not mark earlier, unsaved cabinet edits as saved in a bypassed copy.
                 original=bytearray(self.tones[j])

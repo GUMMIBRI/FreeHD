@@ -14,3 +14,11 @@ Library/
 *.5x[bes]
 *.models.json
 startup-profile.txt
+*.gbci
+*.nam
+*.dmp
+*.dll
+*.sys
+*.cat
+*.dtbank.json
+DT-Studio/*.spec
