@@ -9,6 +9,7 @@ from workbench import Project, read_doc, encode, save_new, labels
 from codec import check
 from dt_bank import Bank
 import mixed_bank as mix
+import dt_chamber as fx
 import nam_library as lib
 from studio_widgets import fd, msg, GOLD, TEAL, DIM
 
@@ -63,6 +64,9 @@ class Mixed(Project):
         self.bound={():heavy.hash}
         if doc:
             self.plan,self.ids=decode(doc)
+            if doc["format"]==FORMAT:
+                self.chamber=fx.validate(doc["settings"].get("chamber",fx.DEFAULT),2,True)
+                self.original_chamber=self.chamber
             self.low_ids=self.ids[:]
             self.validate(self.plan)
             for code in self.captures.values():
@@ -77,6 +81,7 @@ class Mixed(Project):
                 self.low_ids=st["low_ids"]
             if image:
                 check(image.hash==doc.get("verified_image_sha256") and image.controller_ok,"The firmware and project do not match.")
+                fx.verify_choice(image,self.chamber)
                 actual={i:s.name for i,s in enumerate(image.slots[:30]) if s.origin==lib.FAMILY}
                 check(actual=={i:self.model(i).name for i in self.captures},"The NAM slots differ from the saved project.")
                 self.bound[self.signature()]=image.hash
@@ -91,7 +96,8 @@ class Mixed(Project):
         return hashlib.sha256(encode([self.signature(),digest])).hexdigest() if digest else None
 
     def signature(self):
-        return tuple(sorted(self.plan.items()))
+        plan=tuple(sorted(self.plan.items()))
+        return plan if self.chamber==fx.DEFAULT else plan+(("chamber",self.chamber),)
 
     @property
     def digest(self):
@@ -162,11 +168,13 @@ class Mixed(Project):
         self.dirty=False
 
 
-def build(heavy,doc):
+def build(heavy,doc,report=None):
     from native_bank import candidate
+    check(heavy.pid==2 and heavy.hash==mix.HEAVY,"Use the original Heavy 30 v1 base.")
     placements,_=decode(doc)
     parts={}
-    Mixed(heavy,doc).validate(placements)
+    project=Mixed(heavy,doc)
+    project.validate(placements)
     for i,code in placements.items():
         if code.startswith("slot:"):continue
         key=code[4:]
@@ -195,13 +203,17 @@ def build(heavy,doc):
         check(codec.rewrite(linked.stream,result.dsp.translate(codec.REV))[0]==result.stream,
               "Model link round trip failed.")
         result=linked
+    if project.chamber!=fx.DEFAULT:
+        result,receipt=fx.apply(result,project.chamber,"mixed" if parts else "heavy")
+        if report is not None:report.update(receipt)
     labels(result)
     return result
 
 
 def write_build(p,dest,test):
     doc=p.document()
-    bank=build(p.image,doc)
+    report={}
+    bank=build(p.image,doc,report)
     doc["verified_image_sha256"]=doc["settings"]["output"]=bank.hash
     doc["binding"]=p.binding(bank.hash) if test else None
     doc["models"]=mix.model_list(bank)
@@ -209,6 +221,9 @@ def write_build(p,dest,test):
     def file(ext):return dest.with_name(stem+ext)
     header=["DT50 Head    /    Experimental. Previous trial had very loud output. Physical controls remain unverified.",
             "Voice assignments are separate DT Live drafts. Hardware behavior is unverified.",""]
+    if report:
+        header.extend(["Chamber = "+fx.describe(p.chamber)+" preamp. Enable Chamber on the desired voices.",
+                       "Reverb Mix controls amount. Existing Mix values can increase level. Both sends on uses After.",""])
     for i,voice in enumerate(mix.VOICES):
         def label(low):
             n=p.assignments(low)[0][i]
@@ -218,6 +233,7 @@ def write_build(p,dest,test):
            file(".voices.json"):encode(p.session(bank.hash)),file(".low.voices.json"):encode(p.session(bank.hash,True)),
            file(" - Voices.txt"):"\n".join(header).encode("utf-8-sig"),
            file(".vaf" if test else " - DO NOT FLASH.vaf.offline"):bank.raw}
+    if report:files[file(".chamber.json")]=encode(report)
     check(not any(f.exists() for f in [*files,file(".vaf"),file(" - DO NOT FLASH.vaf.offline")]),"Choose a new name. Existing files were left alone.")
     with TemporaryDirectory(dir=dest.parent) as folder:
         for path,data in files.items():save_new(Path(folder)/path.name,data)
@@ -283,10 +299,10 @@ def save(app):
 
 def export(app,test=True):
     p=app.project
-    if not p.plan:return save(app)
+    if not p.needs_firmware:return save(app)
     if getattr(app,"writing_bank",False):return
     if test and not msg.askyesno("Experimental DT50 Head firmware",
-            "Export files only? The prior test produced extremely loud output. "
+            fx.warning(p.chamber)+"Export files only? The prior test produced extremely loud output. "
             "Timing and physical controls remain unverified. Installing may cause sudden high volume, lost settings or boot failure. "
             "Voice settings are separate DT Live drafts. Nothing will be flashed.",icon="warning",default="no",parent=app.win):return
     ext=".vaf" if test else SUFFIX
@@ -315,6 +331,7 @@ def export(app,test=True):
                 if test:
                     p.bound[snap.signature()]=digest
                     p.start=snap.plan.copy()
+                    p.original_chamber=snap.chamber
                 if snap.document()["settings"]|{"output":None}==p.document()["settings"]|{"output":None} and snap.plan==p.plan:p.dirty=False
                 if app.page=="craft":app.update_mixed_status()
             app.note("Saved "+dest.name+" and both voice drafts. No device changes.",TEAL)

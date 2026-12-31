@@ -16,7 +16,8 @@ def dialog(editor,title,width):
     head.pack(fill="x",pady=(0,8))
     label(head,title,INK,16,True).pack(side="left")
     button(head,"Done",win.destroy,True).pack(side="right")
-    hint = {"Tone Workshop":"Select a model and open Details to compare sources.",
+    hint = {"Tone Library":"Imported models are saved locally. Choose NAM to see your captures.",
+            "Tone Workshop":"Select a model and open Details to compare sources.",
             "Effects & cabs":"Drag left to swap, or drag a replacement from the right.",
             "Check firmware":"Preset counts include stored amp references on either path."}
     label(head,hint.get(title,"Edits stay in your draft. Export in the main window."),SOFT,9).pack(side="right",padx=12)

@@ -1,5 +1,15 @@
 # DT Studio
 
+## DT50 Head Chamber FX · Builder 0.4.5
+
+In the standalone builder or Free HD → CFW Builder → DT, open a DT50 Head project. Choose **Chamber FX** on Models or Voices. Keep Chamber, choose Resonance for a low-end lift, or choose Level boost for up to 6 dB of full-range gain. Select a position and click **Apply to project**. This applies to all voices using the Chamber slot. Other reverb types stay in place.
+
+**After preamp** keeps the original order. **Before preamp** requires Heavy 30 v1 or its mixed NAM project and reverts to after the preamp when both reverb sends are active. Stock-based projects support after only. Existing projects default to Chamber.
+
+On **Voices**, choose the replacement under Reverb and set Reverb state to **Enabled** for each desired voice. Mix controls the amount, starting flat at zero. An existing Mix setting can raise the level. DT Live still calls the slot Chamber. Voice settings are separate drafts. Save the project beside the firmware so you can reopen it with the same options.
+
+The replacement is experimental and has only been checked offline. Use **More → Save offline preview** for mixed banks or **Build preview** for stock-based banks. The builder does not install firmware or apply voice settings.
+
 ## 0.4.0 preview
 
 Open **Models  30 + 30** for both complete banks and select **Export list** to save a portable .models.json file. Builder firmware exports also create this file automatically. Each list preserves repeated positions and records the source firmware fingerprint. **Load labels** checks all 60 fingerprints before filling any unknown names for this session. It never marks a bank as installed. MIDI supplies slot numbers. A list alone cannot confirm the firmware installed on the amp.

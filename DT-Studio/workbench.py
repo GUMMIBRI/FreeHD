@@ -4,6 +4,7 @@ import json, os
 import dt_names as dt_models
 from pathlib import Path
 import dt_bank as b, live as m, amp_profiles as profiles, catalog_dt as catalog
+import dt_chamber as fx
 from codec import check
 
 
@@ -114,6 +115,20 @@ def copy_voices(rows):
 
 
 class Project:
+    chamber = fx.DEFAULT
+    original_chamber = fx.DEFAULT
+
+    def set_chamber(self, choice):
+        fx.validate(choice,self.pid,getattr(self,"mixed",False))
+        check(self.base or getattr(self,"mixed",False),"Open an editable project first.")
+        if self.chamber != choice:
+            self.savepoint()
+            self.chamber = choice
+
+    @property
+    def needs_firmware(self):
+        return bool(self.plan or self.chamber != fx.DEFAULT)
+
     def __init__(self, image, ids, source, stock=None, hd=None):
         self.image = image
         self.pid = image.pid
@@ -182,10 +197,11 @@ class Project:
                 plan = {int(k): v for k, v in doc["plan"].items()}
                 self.validate(plan)
                 check(
-                    self.base.build(plan, self.donors)[0] == image.raw,
+                    self.result(plan,doc.get("chamber",fx.DEFAULT))[0] == image.raw,
                     "Recipe differs from the loaded image.",
                 )
                 self.start = plan.copy()
+                self.original_chamber = self.chamber = doc.get("chamber",fx.DEFAULT)
                 self.plan = plan
         except Exception as e:
             self.problem = str(e)
@@ -309,6 +325,7 @@ class Project:
                 copy_voices(self.personal),
                 self.low_ids[:],
                 copy_voices(self.low_rows),
+                self.chamber,
             )
         )
         self.history = self.history[-80:]
@@ -323,6 +340,7 @@ class Project:
                 self.personal,
                 self.low_ids,
                 self.low_rows,
+                self.chamber,
             ) = self.history.pop()
             self.dirty = True
 
@@ -388,17 +406,29 @@ class Project:
             voices=self.ids,
             defaults=self.defaults,
         )
+        if self.chamber != fx.DEFAULT:
+            doc["chamber"] = self.chamber
         self.validate_data(doc)
         return doc
 
-    def result(self, plan):
+    def result(self, plan, choice=None):
+        choice = self.chamber if choice is None else choice
+        fx.validate(choice,self.pid,False)
         if not self.base:
-            check(not plan, "No editable bank.")
+            check(not plan and choice==fx.DEFAULT, "No editable bank.")
             return self.image.raw, {}
-        if not plan:
-            return self.base.raw, {}
-        self.validate(plan)
-        return self.base.build(plan, self.donors)
+        if plan:
+            self.validate(plan)
+            raw,report = self.base.build(plan, self.donors)
+        else:
+            raw,report = self.base.raw,{}
+        if choice==fx.DEFAULT:
+            return raw,report
+        out,receipt = fx.apply(b.Bank(raw,self.pid),choice,"stock")
+        report.update(product=out.title,input_sha256=self.base.hash,output_sha256=out.hash,
+                      chamber=receipt,controller_unchanged=True,all_slots_verified=True,
+                      status="Experimental. Voice settings are separate. Hardware untested.")
+        return out.raw,report
 
     def restore(self, doc):
         self.validate_data(doc)
@@ -407,12 +437,14 @@ class Project:
             doc.get("stock") == (self.base.hash if self.base else None),
             "Wrong stock base.",
         )
-        raw, _ = self.result(plan)
+        choice=doc.get("chamber",fx.DEFAULT)
+        raw, _ = self.result(plan, choice)
         check(
             b.c.sha(raw) == doc.get("output"),
             "This project did not reproduce its bank.",
         )
         self.savepoint()
+        self.chamber = choice
         self.personal = copy_voices(doc.get("personal", [None] * 8))
         self.low_ids = doc.get("low_ids", doc["voices"])[:]
         self.low_rows = copy_voices(doc.get("low_rows", [None] * 8))
@@ -422,7 +454,7 @@ class Project:
 
     def adopt(self):
         check(
-            self.plan == self.start,
+            self.plan == self.start and self.chamber == self.original_chamber,
             "Open the newly built file before using its defaults.",
         )
         atomic(local(self.image), self.data(self.image.hash))
@@ -436,7 +468,7 @@ class Project:
 
     def export(self, path, firmware=True):
         check(
-            not firmware or self.base and self.plan,
+            not firmware or self.base and self.needs_firmware,
             "Choose at least one replacement first.",
         )
         raw, report = self.result(self.plan)

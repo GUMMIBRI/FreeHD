@@ -41,6 +41,7 @@ class Hub:
         self.role=button(self.bar,"DT Live",self.switch_role)
         self.fi=tk.Frame(self.root,bg=BG)
         self.e.hub=self
+        self.e.nam_lab_btn.config(text="NAM")
 
     def choose(self,key):
         self.family=key
@@ -170,7 +171,7 @@ class Hub:
     def extra_records(self):
         rows=nam_library.entries()
         for key,d in rows.items():
-            yield Item("Amp",nam_library.display(d,rows),"NAM A2 Lite",d["cab"],6336,"NAM",key,None,key)
+            yield Item("Amp",nam_library.display(d,rows),nam_library.FAMILY,d["cab"],6336,"NAM",key,None,key)
         if self.e.store:return
         seen=set()
         for app in self.apps.values():

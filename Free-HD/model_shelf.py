@@ -33,6 +33,8 @@ class Item:
 
     @property
     def group(self):
+        if self.status=="NAM":
+            return self.kind,"NAM:"+self.token
         name=self.name.lower()
         if self.kind in ("Amp","Preamp"):
             name=re.sub(r"^(?:19|20)\d{2} +","",name)
@@ -285,14 +287,21 @@ class Shelf:
         self.kind="All"
         self.choice={}
         self.tabs={}
-        for kind in ("All","Amp","Preamp","Effect","Cab"):
-            b=button(title,kind+("s" if kind!="All" else ""),lambda k=kind:self.choose(k))
+        kinds=["All","Amp","Preamp","Effect","Cab"]
+        if hasattr(editor,"hub"):kinds.append("NAM")
+        for kind in kinds:
+            b=button(title,kind+("s" if kind not in ("All","NAM") else ""),lambda k=kind:self.choose(k))
             b.pack(side="left",padx=(0,5))
             self.tabs[kind]=b
         button(title,"Export CSV",self.save).pack(side="right")
         button(title,"+ Add files",self.add).pack(side="right",padx=6)
         if hasattr(editor,"hub"):
             button(title,"+ NAM",lambda:editor.hub.edit_nam(w)).pack(side="right")
+            def lab():
+                import nam_lab
+                w.destroy()
+                nam_lab.show(editor)
+            self.lab_button=button(title,"NAM Lab",lab)
         if self.archive:
             button(title,"Scan installed",self.scan).pack(side="right")
         bar=tk.Frame(w,bg=BG)
@@ -380,6 +389,14 @@ class Shelf:
 
     def choose(self,kind):
         self.kind=kind
+        if hasattr(self,"lab_button"):
+            if kind=="NAM":self.lab_button.pack(side="right",padx=5)
+            else:self.lab_button.pack_forget()
+        if kind=="NAM":
+            self.source.current(0)
+            self.status.current(0)
+            self.favorite.current(0)
+            if self.query.get():self.query.set("")
         for key,b in self.tabs.items():
             b.config(bg=MINT if kind==key else BG)
         self.refresh()
@@ -409,7 +426,7 @@ class Shelf:
         supported_only=self.hide_unsupported.get()
         def visible(x):
             return ((not supported_only or x.donor is not None or x.status=="NAM") and
-                    (self.kind=="All" or self.kind==x.kind) and
+                    (self.kind=="All" or self.kind==x.kind or (self.kind=="NAM" and x.status=="NAM")) and
                     (self.source.current()==0 or x.source==self.source.get()) and
                     (self.status.current()==0 or (self.status.current()==1 and x.donor) or availability(x)==self.status.get() or
                      (self.status.get()=="Fits target" and self.fits_target(x))) and
@@ -428,7 +445,9 @@ class Shelf:
         self.sort.arrange()
         ready=sum(bool(v[0].donor) for v in self.rows)
         self.count.config(text=f"{len(self.rows):,} models    ·    {ready:,} with HD data or conversions    ·    Click any heading to sort")
-        if supported_only:
+        if self.kind=="NAM":
+            self.count.config(text=f"{len(self.rows)} saved versions    ·    DT50 Head and PC    ·    Add files accepts .nam and .fhmodel")
+        elif supported_only:
             self.count.config(text=(f"{len(self.rows):,} models   /   HD or NAM    /    Click a heading to sort" if self.rows else "No matches. Clear Hide unsupported to search the archive too."))
         if self.rows:
             top=self.table.get_children()[0]
@@ -454,7 +473,7 @@ class Shelf:
         self.options=[]
         self.caption.config(text="")
         if not self.current:
-            self.hint.config(text="No matching models. Try a different filter.")
+            self.hint.config(text="Use + Add files to import captures, or + NAM to adjust levels." if self.kind=="NAM" else "No matching models. Try a different filter.")
             self.result.configure(state="disabled")
             return
         group=self.current[0].group
@@ -477,7 +496,7 @@ class Shelf:
         self.options=fits(self.e.bank,self.e.plan,x)
         self.slots["values"]=[title for _,_,title in self.options]
         if x.status=="NAM":
-            msg=x.detail+"   /   DT50 Heavy 30 or Live Editor → NAM Slot (PC)."
+            msg=x.detail+"   /   DT50 Heavy 30 or NAM Slot on PC. HD firmware export unavailable."
             self.use.configure(state="normal",text="Edit NAM")
         elif x.source.startswith(("DT25","DT50")):
             msg="DT library model. Choose the matching bank in CFW Builder → DT to edit its slots."
@@ -636,8 +655,17 @@ class Shelf:
             self.e.show_library()
 
     def add(self):
-        paths=filedialog.askopenfilenames(parent=self.win,title="Add to Tone Workshop",
-              filetypes=[("Line 6 files and installers","*.phf *.offline *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"),("All files","*")])
+        paths=filedialog.askopenfilenames(parent=self.win,title="Add to Tone Library",
+              filetypes=[("Models, firmware and installers","*.nam *.fhmodel *.phf *.offline *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"),
+                         ("NAM captures and Free HD models","*.nam *.fhmodel"),("All files","*")])
         if paths:
-            self.e.add_firmware(paths)
+            keys=self.e.add_firmware(paths)
             self.reload()
+            if keys and "NAM" in self.tabs:
+                self.choose("NAM")
+                for i,items in enumerate(self.rows):
+                    if items[0].key in keys:
+                        self.table.selection_set(str(i))
+                        self.table.see(str(i))
+                        self.select()
+                        break

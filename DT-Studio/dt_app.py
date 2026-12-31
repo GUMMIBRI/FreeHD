@@ -13,7 +13,7 @@ class Studio(AutoConnect, Drag, Panel):
         self.role = role
         self.offline_draft = role=="live" and (host is not None or sys.argv[1:2]==["--voices"])
         self.title = {"builder": "DT CFW Builder", "live": "DT Live"}[role] + " 0.4.0"
-        if role=="builder":self.title="DT CFW Builder 0.4.4"
+        if role=="builder":self.title="DT CFW Builder 0.4.5"
         if host is not None:self.title="DT Live" if role=="live" else "DT Builder"
         self.win = root
         if host is None:

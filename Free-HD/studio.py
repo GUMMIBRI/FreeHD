@@ -655,7 +655,7 @@ class Studio:
         if index:self.hub.show()
         else:self.live.frame.pack(fill="both",expand=True)
         self.watch.reset()
-        self.root.title("Free HD 0.5.1   /   "+("CFW Builder   ·   "+self.hub.family if index else "Live Editor"))
+        self.root.title("Free HD 0.5.3   /   "+("CFW Builder   ·   "+self.hub.family if index else "Live Editor"))
         for j,b in enumerate(self.tabs):
             b.config(bg=MINT if j==index else EDGE)
         self.mode.config(text="Builder to Live" if index else "Live to Builder")

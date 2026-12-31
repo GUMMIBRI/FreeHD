@@ -116,7 +116,7 @@ def show(live,i):
             listing.selection_clear(0,"end")
             listing.selection_set("end")
         return hashes[key]
-    if hasattr(live.suite,"hub"):
+    if hasattr(getattr(live,"suite",None),"hub"):
         import nam_library
         for key,d in nam_library.entries().items():
             try:

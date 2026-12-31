@@ -341,7 +341,7 @@ class Simple:
 
     def compile_project(self):
         p = self.project
-        if not p.plan:
+        if not p.needs_firmware:
             self.quick_save()
             msg.showinfo(
                 "Settings saved",
@@ -350,7 +350,7 @@ class Simple:
             return
         if not msg.askokcancel(
             "Build " + self.bank.title,
-            f"{len(p.plan)} model changes from stock. Save the offline firmware, both voice setups and a report? This does not flash the amp. Hardware behavior is unverified.",
+            ws.fx.warning(p.chamber)+f"{len(p.plan)} model changes from stock. Save the offline firmware, both voice setups and a report? This does not flash the amp. Hardware behavior is unverified.",
         ):
             return
         dest = fresh_path(bank_home() / "Builds", self.bank.title, ".vaf.offline")
@@ -632,6 +632,10 @@ class Simple:
         else:
             grid = pack(frame(panel), fill="both", expand=True, padx=10, pady=4)
             self.voice_grid(grid, fields, low)
+            if self.role=="builder" and p.pid==2:
+                from builder_view import refresh_voice_fx
+                refresh_voice_fx(self)
+                self.cfields["verb"].bind("<<ComboboxSelected>>",lambda e:refresh_voice_fx(self),add="+")
         self.note(
             "Click or drag an amp to a voice. Lock EQ to retain it. Click a slider value to reset. "
             + (
@@ -645,6 +649,7 @@ class Simple:
             self.note("Click an amp or drag it to a voice. Lock EQ before switching. Save voices creates DT Live files. Nothing is sent to the amp.")
 
     def voice_grid(self, grid, fields, low):
+        self.fx_labels={}
         for i,(heading,keys) in enumerate((
             ("Preamp",("gain","bass","mid","treble","presence","vol","cab")),
             ("Power amp",("top","cls","tube","boost","phase","cap")),
@@ -663,7 +668,10 @@ class Simple:
                 v=fields.get(k,64 if k in EQ else None)
                 r+=1
                 pane.rowconfigure(r,weight=1)
-                label(pane,f.label,13,GOLD if k in EQ else DIM).grid(row=r,column=0,sticky="sw")
+                field_label=label(pane,f.label,13,GOLD if k in EQ else DIM)
+                field_label.grid(row=r,column=0,sticky="sw")
+                if k=="mix":self.mix_label=field_label
+                if k in ("decay","delay","tone"):self.fx_labels[k]=field_label
                 r+=1
                 if f.choices:
                     w = combo(pane, ["Keep", *f.choices], 9)

@@ -1,0 +1,40 @@
+# Free HD | Line 6 POD HD editor, DT Studio and Tone Library
+
+> Free HD is an independent Windows x64 preset editor, firmware builder and local model library for the Line 6 POD HD Pro X, POD HD500X, DT25 and DT50. Work offline with your own files. Source compatibility, export support, hardware acceptance and listening tests are separate claims. Check the release notes for the exact build you use.
+
+## Start here
+
+- [Free HD project and download links](https://github.com/GUMMIBRI/FreeHD): Supported devices, screenshots and getting started.
+- [Release history](https://github.com/GUMMIBRI/FreeHD/releases): Compare versions and read the included features, limits and checksums. The main branch can be ahead of a download.
+- [Community field guide](https://github.com/GUMMIBRI/FreeHD/blob/main/docs/field-guide.md): File types, setup, troubleshooting, research findings and a reproducible test report.
+- [Searchable model index](https://github.com/GUMMIBRI/FreeHD/blob/main/docs/models.md): HD full amps, legacy slots, preamps, Firehawk and AMPLIFi TT names, internal label aliases and native HD matches.
+- [Free HD manual](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/README.md): Live Editor, setlists, signal paths, effects, cabinets, USB, Auto-place amps, model maps, firmware verification and Windows builds.
+- [DT Studio manual](https://github.com/GUMMIBRI/FreeHD/blob/main/DT-Studio/README.md): DT Live, DT CFW Builder, MIDI, voice settings, Normal and Low Volume banks.
+
+## Common questions
+
+- How do I edit without a POD? Open a matching .phf in the Live Editor, then load your saved preset, setlist or bundle. Save a separate file. Firmware defaults can differ from the current device.
+- What are the 91 HD model positions? The 2.62 catalog lists 42 HD full amps, 41 HD preamps and eight legacy entries. Preset slots, FX blocks, cabinets and model positions have different jobs.
+- Can I import Mississippi Criminal? See the Firehawk guide below for a Pro X 2.62 paired draft using full slot 13 and preamp 63. Preamps are experimental. Check the actual target layout and available space.
+- Why does DT Edit show the old name? The DT reports a slot number. Match the VAF or exported model list to the installed firmware, the voice assignment and the current volume mode.
+- Where do NAM captures go? Recent source builds share Tone Library → NAM with DT Studio. A2 Lite capture versions can have different knob references and trims. Library membership does not grant HD firmware export. A PC plug-in, an offline emulator and a player running on physical hardware are distinct targets.
+- Is there an HD emulator download? Only claim availability when a release lists a player artifact and its tested coverage. A single verified preset or NAM callback does not establish support for all models, effects or cabs.
+- Does Free HD unlock HD Model Packs? No. Device authorizations stay unchanged. Supply your own firmware and captures. Keep originals and backups. Experimental images are unverified on hardware.
+
+## Technical references
+
+- [Firehawk FX, Firehawk 1500 and AMPLIFi TT](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/FIREHAWK.md): 83 shared labels, 82 distinct translated results, native matches, routing and preamp storage.
+- [Stock catalog](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/stock_catalog.csv): Model names, families and reference fingerprints. No firmware payloads.
+- [P26 emulator test worksheet](https://raw.githubusercontent.com/GUMMIBRI/FreeHD/main/docs/p26-coverage.csv): 228 stock inventory rows. Untested is the template default. Check release-specific results for actual player support.
+- [Regenerate the inventory](https://github.com/GUMMIBRI/FreeHD/blob/main/docs/index_models.py): Rebuild the Markdown list and blank CSV from a local stock Pro X image.
+- [Preset and model mapping](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/model_map.py): Resolve preset references against a particular image.
+- [Amp Edit LCD preview](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/pro_lcd.py): Pro X display lookup and name widths.
+- [Placement optimizer](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/slot_optimizer.py): Candidate selection and compatibility limits.
+- [NAM library](https://github.com/GUMMIBRI/FreeHD/blob/main/DT-Studio/nam_library.py): Capture identity, calibration, local storage and verification.
+- [DT50 Chamber FX](https://github.com/GUMMIBRI/FreeHD/blob/main/DT-Studio/dt_chamber.py): Experimental Resonance and Level boost processing and placement.
+- [Community reports](https://github.com/GUMMIBRI/FreeHD/issues): Check existing reports, then share the device, exact versions, file fingerprints, expected result, observed behavior and reproduction steps. Keep private files and credentials out of reports.
+
+## Optional
+
+- [Credits and acknowledgements](https://github.com/GUMMIBRI/FreeHD/blob/main/Free-HD/CREDITS.md)
+- [Support GUMMIBRI on Ko-fi](https://ko-fi.com/gummibri)

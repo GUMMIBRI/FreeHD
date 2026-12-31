@@ -114,7 +114,10 @@ def brand(parent):
 
 
 def dt_builder_version():
-    return "0.4.4" if (APP/"DT Studio"/"DT CFW Builder 0.4.4.exe").is_file() else "0.4.2"
+    for version in ("0.4.5","0.4.4"):
+        if (APP/"DT Studio"/f"DT CFW Builder {version}.exe").is_file():
+            return version
+    return "0.4.2"
 
 
 def open_dt_builder(e):
@@ -327,7 +330,11 @@ def setup(e):
     e.tmf_btn = button(b,"Vetta / TMF",e.tmf_menu)
     e.tmf_btn.pack(side="right")
     import nam_lab
-    e.nam_lab_btn = button(b,"NAM Lab",lambda:nam_lab.show(e),True)
+    def nam_models():
+        if not hasattr(e,"hub"):return nam_lab.show(e)
+        shelf=e.show_library()
+        if hasattr(shelf,"choose"):shelf.choose("NAM")
+    e.nam_lab_btn = button(b,"NAM" if hasattr(e,"hub") else "NAM Lab",nam_models,True)
     e.nam_lab_btn.pack(side="left",padx=(0,6))
     def source_width(event):
         width=e.tmf_btn.winfo_reqwidth()+e.farm_btn.winfo_reqwidth()+e.source_btn.winfo_reqwidth()+e.nam_lab_btn.winfo_reqwidth()+26

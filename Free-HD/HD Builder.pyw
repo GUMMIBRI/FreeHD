@@ -214,6 +214,15 @@ if __name__=="__main__":
             assert dt.bank.pid==2 and len(dt.bank.slots)==60
             dt.tab(5)
             assert len(dt.library_tree.get_children())==len(dt.nam_entries)
+            import builder_view
+            dlg=builder_view.chamber_dialog(dt)
+            dlg.options[0,"resonance"].invoke()
+            assert dlg.options[1,"before"]["state"]=="disabled"
+            dlg.apply_button.invoke()
+            assert dt.project.chamber=="resonance-after"
+            assert dt.project.result({})[1]["chamber"]["placement"]=="after"
+            dt.undo_step()
+            assert dt.project.chamber=="chamber"
         s.hub.choose("Fi")
         s.tab(0)
         root.update()
@@ -261,6 +270,10 @@ if __name__=="__main__":
         assert len(verified.rows)==91 and verified.presets==512 and verified.unresolved==0
         editor.check_firmware().destroy()
         library=editor.show_library()
+        import nam_library
+        library.choose("NAM")
+        assert len(library.rows)==len(nam_library.entries())
+        assert all(x[0].status=="NAM" and not x[0].donor for x in library.rows)
         library.choose("Cab")
         assert len(library.rows)>=21
         library.choose("Effect")

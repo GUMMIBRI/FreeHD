@@ -4,6 +4,7 @@ from tkinter import font,ttk
 from studio_widgets import pack, label, frame, combo, fd, msg, m, catalog
 import mixed_workspace as ws
 import nam_library
+import dt_chamber as fx
 BG,PANEL,ROW,EDGE="#121519","#21252a","#292e34","#373e46"
 INK,SOFT,AMBER,MINT="#f3f2ed","#b9c0c9","#ffc876","#edb467"
 BLUE,DARK="#614527","#141617"
@@ -172,6 +173,89 @@ def nav(app):
     app.badge.configure(text=app.bank.title if app.bank else "Offline")
 
 
+def chamber_dialog(app):
+    p=app.project
+    if p.pid!=2 or getattr(app,"writing_bank",False):return
+    mixed=isinstance(p,ws.Mixed)
+    if not mixed and not p.base:
+        msg.showinfo("Chamber FX","Open the matching project or the original DT50 Head firmware to edit Chamber.",parent=app.win)
+        return
+    win=tk.Toplevel(app.win,bg=BG,padx=20,pady=18)
+    win.transient(app.win.winfo_toplevel())
+    win.title("DT50 Head   /   Chamber FX")
+    win.resizable(False,False)
+    win.bind("<Escape>",lambda e:win.destroy())
+    current=list(fx.split(p.chamber))
+    controls={}
+    def line(text,size=14,color=SOFT,bold=False):
+        return pack(label(win,text,size,color,bold),fill="x",pady=3)
+    line("DT50 HEAD    /    ALL VOICES",12,AMBER,True)
+    line("What goes in the Chamber slot?",21,INK,True)
+    line("This setting changes the firmware. Other reverb types stay in place.")
+    def choose(index,key):
+        current[index]=key
+        kind,route=current
+        if kind==fx.DEFAULT or not mixed:current[1]=route="after"
+        for (i,k),w in controls.items():
+            locked=i==1 and (kind==fx.DEFAULT or (k=="before" and not mixed))
+            w.config(bg=MINT if current[i]==k else EDGE,state="disabled" if locked else "normal")
+        knob.config(text={"chamber":"Original Chamber reverb. The knob adjusts the wet mix.",
+                          "resonance":"Low-end lift. At 80 Hz, noon adds about 2 dB and full adds 4.4 dB.",
+                          "boost":"Full-range level boost. Noon adds 3 dB and full adds 6 dB."}[kind])
+        stages=["Preamp",fx.EFFECTS[kind]]
+        if route=="before":stages.reverse()
+        path.config(text="    →    ".join(["Input",*stages,"Output"]))
+        note.config(text="Chamber keeps its original position." if kind==fx.DEFAULT else
+                    "Before requires a Heavy 30 or mixed NAM project." if not mixed else
+                    "With both sends active, the effect stays after the preamp." if route=="before" else
+                    "After keeps the original processing order.")
+    for i,options in enumerate((fx.EFFECTS,fx.ORDER)):
+        row=pack(frame(win,BG),fill="x",pady=(12,4))
+        for key,name in options.items():
+            controls[i,key]=pack(button(row,name,lambda j=i,k=key:choose(j,k)),side="left",padx=(0,6))
+        if i==0:knob=line("")
+    path=line("",16,OK,True)
+    note=line("")
+    line("On Voices, select this effect and set Reverb state to Enabled.\nThe Reverb knob controls the amount. DT Live still calls it Chamber.")
+    line("Experimental   /   Existing Mix settings can increase volume.",13,AMBER)
+    def apply():
+        kind,route=current
+        p.set_chamber(kind if kind==fx.DEFAULT else kind+"-"+route)
+        win.destroy()
+        status(app)
+        if app.step:refresh_voice_fx(app)
+        app.note("Chamber restored." if kind==fx.DEFAULT else
+                 fx.describe(p.chamber)+" preamp. Choose it in Voices and enable reverb. Voice settings are separate.",OK)
+    actions=pack(frame(win,BG),fill="x",pady=(12,0))
+    win.apply_button=pack(button(actions,"Apply to project",apply,True),side="right")
+    pack(button(actions,"Cancel",win.destroy),side="right",padx=6)
+    win.options=controls
+    choose(0,current[0])
+    win.grab_set()
+    return win
+
+
+def refresh_voice_fx(app):
+    box=app.cfields.get("verb")
+    if not box or not box.winfo_exists():return
+    kind,_=fx.split(app.project.chamber)
+    index=box.current()
+    names=["Keep",*m.F["verb"].choices]
+    chamber=names.index("Chamber")
+    if kind!=fx.DEFAULT:names[chamber]=fx.EFFECTS[kind]+" (Chamber)"
+    box.configure(values=names)
+    box.current(index)
+    special=kind!=fx.DEFAULT and index==chamber
+    app.mix_label.config(text=fx.EFFECTS[kind]+" amount" if special else "Mix")
+    for key in ("decay","delay","tone"):
+        w=app.cfields[key]
+        for child in w.winfo_children():
+            child.configure(state="disabled" if special else "normal")
+        if special:w.grid_remove()
+        else:w.grid()
+        app.fx_labels[key].configure(text="" if special else m.F[key].label)
+
+
 def toolbar(app):
     nav(app)
     p=app.project
@@ -187,6 +271,8 @@ def toolbar(app):
         pack(button(row,"Build preview…",app.compile_project,True),side="right")
         pack(button(row,"Save project",app.quick_save),side="right",padx=6)
     pack(button(row,"Undo",app.undo_step),side="right",padx=(4,0))
+    if p.pid==2:
+        app.chamber_button=pack(button(row,fx.describe(p.chamber),lambda:chamber_dialog(app)),side="right",padx=(3,0))
     if app.step:
         for step,name in [(1,"Normal"),(2,"Low Volume")]:
             pack(button(row,name,lambda x=step:page(app,x),app.step==step),side="left",padx=(0,5))
@@ -200,6 +286,8 @@ def toolbar(app):
 
 def status(app):
     p=app.project
+    if p.pid==2:
+        app.chamber_button.config(text=fx.describe(p.chamber),state="disabled" if getattr(app,"writing_bank",False) else "normal")
     if isinstance(p,ws.Mixed):
         if p.digest and app.bank.hash!=p.digest:
             app.target_label.configure(text="DT50 Head    /    Saved bank "+p.digest[:8])
@@ -207,9 +295,9 @@ def status(app):
         else:app.target_label.configure(text="DT50 Head    /    Heavy 30 draft")
         app.live_draft_btn.configure(state="normal" if p.digest else "disabled")
         app.save_mixed.configure(text="Save voices…" if p.digest else "Save project…")
-        app.export_mixed.configure(state="normal" if p.plan and not getattr(app,"writing_bank",False) else "disabled")
+        app.export_mixed.configure(state="normal" if p.needs_firmware and not getattr(app,"writing_bank",False) else "disabled")
         app.mixed_status.configure(text=f"{len(p.captures)} / 3 NAM    •    "+(
-            "Voice changes need no new firmware" if p.digest else "Model changes require a new build"),fg=OK if p.digest else AMBER)
+            "Voice changes need no new firmware" if p.digest else "New build required"),fg=OK if p.digest else AMBER)
     else:
         app.mixed_status.configure(text=f"{len(p.plan)} model edits    /    "+("Original firmware" if app.bank.stock else "Custom firmware"))
 

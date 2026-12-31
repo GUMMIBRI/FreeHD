@@ -398,11 +398,18 @@ class Editor:
             return f"{source}  /  {count} model records read. See Tone Workshop for availability."
 
     def add_firmware(self,paths=None):
-        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add firmware or a Line 6 installer",
-                    filetypes=[("Firmware and installers", "*.phf *.offline *.free *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"), ("All files", "*")])
+        paths = paths or filedialog.askopenfilenames(parent=self.root, title="Add to Tone Library",
+                    filetypes=[("Models, firmware and installers", "*.nam *.fhmodel *.phf *.offline *.free *.tmf *.syx *.vaf *.xtf *.exe *.zip *.7z *.msi *.imb"),
+                               ("NAM captures and Free HD models","*.nam *.fhmodel"), ("All files", "*")])
         failures = []
         if not paths:
             return
+        import nam_catalog
+        captures=[p for p in paths if Path(p).suffix.lower() in nam_catalog.SUFFIXES]
+        found={}
+        if captures:
+            found,failures=nam_catalog.add(captures)
+            paths=[p for p in paths if p not in captures]
         self.cache_errors.clear()
         existing = model_set(self.inputs.values())
         before = set(self.store.library) if self.store else set()
@@ -478,8 +485,15 @@ class Editor:
             self.list_sources(ALL if len(paths)>1 and isinstance(selected,Catalog) else selected)
             self.pick_source()
             self.notify(receipt+"   ·   "+self.status.cget("text"),MINT)
+        if found:
+            added=sum(found.values())
+            note=f"Tone Library → NAM    /    {added} added    ·    {len(found)-added} already saved"
+            self.notify(note,MINT)
+            if self.start_page is not None and hasattr(self,"library_status"):
+                self.library_status.config(text=note)
         if failures:
             self.inspect(failures, "Could not read these sources")
+        return found
 
     def add_farm(self,browse=False):
         item = None if browse else auto_farm()
@@ -701,7 +715,7 @@ class Editor:
         self.fit_btn.pack(side="right",before=self.source_picker)
         query = self.query.get().casefold().strip()
         if query in {"nam",".nam","nam lab"}:
-            self.source_count.config(text="Open NAM Lab above")
+            self.source_count.config(text="Open NAM above" if hasattr(self,"hub") else "Open NAM Lab above")
             self.preview_amp()
             return
         target = self.slot+self.suffix
@@ -794,7 +808,7 @@ class Editor:
         self.suggestion = None
         if self.query.get().casefold().strip() in {"nam",".nam","nam lab"}:
             self.preview.config(text="NAM Lab    /    24-bit simulator model",fg=MINT)
-            self.capacity.config(text="Click NAM Lab above. For the PC plug-in, use NAM Slot in Live Editor.",fg=SOFT)
+            self.capacity.config(text="Choose NAM above for saved models. HD firmware export unavailable." if hasattr(self,"hub") else "Click NAM Lab above. For the PC plug-in, use NAM Slot in Live Editor.",fg=SOFT)
             return
         row = self.donor_rows.get(selected[0]) if selected else None
         origin = row.origin if row else None

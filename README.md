@@ -1,10 +1,12 @@
-<img width="1814" height="1272" alt="image" src="https://github.com/user-attachments/assets/fb311462-d3a9-466b-81cb-3f83f1ed21e6" />
-
-
-
-# Free HD
+# Free HD | Line 6 POD HD Pro X, HD500X, DT25 and DT50 editor
 
 Edit POD HD presets and build HD or DT firmware in one Windows app. For DT25 and DT50, open **CFW Builder → DT** and choose **DT Live** to edit voices. The older standalone apps are still available below.
+
+[Community field guide](docs/field-guide.md) · [Amp, preamp, effects and cab list](docs/models.md) · [Emulator coverage worksheet](docs/p26-coverage.csv) · [llms.txt](llms.txt)
+
+Find compatible Firehawk and AMPLIFi TT sources, compare Normal and Low Volume voices, and learn how Free HD handles Neural Amp Modeler (NAM) captures. The guides describe the source tree. Check the release notes for features in each download.
+
+<img width="1814" height="1272" alt="Free HD Windows editor workspace" src="https://github.com/user-attachments/assets/fb311462-d3a9-466b-81cb-3f83f1ed21e6" />
 
 **Free HD does not unlock HD Model Packs.** Free HD can open compatible custom firmware and display the models it contains. Seeing a model in the editor does not mean your POD can use it. All three apps leave existing pack authorizations unchanged.
 

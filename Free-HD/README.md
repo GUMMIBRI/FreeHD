@@ -6,6 +6,10 @@ Run **Free-HD.exe** from the Windows download. Live Editor opens first. Choose *
 
 ## Tone Library
 
+Choose **Tone Library → NAM** to see the A2 Lite versions shared with the DT builder. **+ Add files** imports multiple compatible 48 kHz captures at noon. If you already calibrated that capture, reimporting keeps your settings. **+ NAM** lets you edit levels and knob references. Choose **NAM Lab** to save another reference setting or export a simulation file. Both save actions keep the model in the shared local library.
+
+To recover an older **.fhmodel**, include its original **.nam** in the selection if the capture is missing from the saved collection and Favorites. Free HD checks that the capture reproduces the file byte for byte. The library stores captures and settings in Documents/DT Studio/Tone Library/NAM. DT50 Head Heavy 30 can use converted models. The PC NAM Slot reads original captures. These entries cannot be assigned to HD firmware slots.
+
 Choose **Tone Library** in the top bar. You can browse the whole library before opening a target. Search by name or choose **Amps**, **Preamps**, **Effects** or **Cabs**. Click any column heading to sort. Click it again to reverse the order. Size sorts by bytes, using the smaller end of a range first. Unknown sizes stay at the bottom.
 
 Each model has one row per type. **Devices** lists the families that supplied data. A **+** count means more families are listed in **Details**. Double-click a model or choose **Details** to see distinct copies, including cabinet and mic options. Identical model data from multiple devices shares one entry. Same-sized copies with different contents stay separate. Choose **Select copy** to use a particular one.

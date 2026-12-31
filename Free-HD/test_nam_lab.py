@@ -35,10 +35,14 @@ class Lab(unittest.TestCase):
                 yield from walk(c)
         btn={c["text"]:c for c in walk(top) if isinstance(c,tk.Button)}
         with tempfile.TemporaryDirectory() as d:
+            override=patch.object(nam_lab.nam_catalog.library,"ROOT",Path(d)/"NAM")
+            override.start()
+            self.addCleanup(override.stop)
             for label,tag in (("Gain 7","gain 7"),("All noon","noon")):
                 btn[label].invoke()
                 path=Path(d)/"sample.fhmodel"
                 with patch("tkinter.filedialog.asksaveasfilename",return_value=str(path)):
                     btn["Save model..."].invoke()
                 self.assertEqual(path.read_bytes(),(lab/f"5150 G 7 - {tag}.fhmodel").read_bytes())
+            self.assertEqual(len(nam_lab.nam_catalog.library.entries()),2)
         self.assertFalse(editor.plan)
